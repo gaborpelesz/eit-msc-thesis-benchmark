@@ -161,62 +161,65 @@ def test_configuration_consistency_is_enforced(write_spec, spec_dict, manifest):
     assert len(conflicts) == 2
 
 
-def test_normalizations_depend_on_the_configuration(write_spec, spec_dict, manifest):
-    spec_dict["methods"] = ["APD-MVS"]
-    spec_dict["configurations"] = ["author", "norm10"]
-    spec_dict["padding"] = "all"
-    spec = sp.load(write_spec(spec_dict), manifest)
-    entry = sp.method_entry(manifest, "APD-MVS")
-    author = next(r for r in sp.expand(spec) if r.configuration == "author")
-    norm = next(r for r in sp.expand(spec) if r.configuration == "norm10")
-
-    author_norms = st.active_normalizations(manifest, entry, spec, author)
-    norm_norms = st.active_normalizations(manifest, entry, spec, norm)
-    assert len(norm_norms) > len(author_norms)
-    assert not any(
-        "shared" in n["description"] and n["scope"] == "global" for n in author_norms
-    )
-    # --padding reaches the shared converter, so it is in force under norm10
-    # and not under author, where the fork runs its own converter.
-    assert any(n.get("reversible") == "flag --padding" for n in norm_norms)
-    assert not any(n.get("reversible") == "flag --padding" for n in author_norms)
-    assert any(n.get("reversible") == "flag --neighbours=20" for n in norm_norms)
+def test_no_declared_normalization_belongs_to_the_retired_configuration(manifest):
+    """`norm10` and the shared converter were removed on 2026-10-18; nothing in
+    the manifest may still declare a deviation that only they could put in
+    force."""
+    retired = ("configuration author", "flag --padding", "flag --neighbours", "flag --max-neighbors")
+    declared = list(manifest.get("global_deviations") or [])
+    for entry in manifest["methods"]:
+        declared += list(entry.get("harness_deviations") or [])
+    for deviation in declared:
+        reversible = str(deviation.get("reversible"))
+        assert not reversible.startswith(retired), deviation["description"]
+        assert "norm10" not in str(deviation["description"]), deviation["description"]
+    assert list(manifest["configurations"]) == ["author"]
 
 
 def test_only_normalizations_the_invocation_carries_are_in_force(
     write_spec, spec_dict, manifest
 ):
     """R-REP-01: the list says what ran, not what the manifest declares."""
-    spec_dict["methods"] = ["ACMH", "CUMVS"]
-    spec_dict["configurations"] = ["norm10"]
+    spec_dict["methods"] = ["ACMH", "APD-MVS", "CUMVS"]
     spec = sp.load(write_spec(spec_dict), manifest)
 
     acmh_entry = sp.method_entry(manifest, "ACMH")
     acmh = next(r for r in sp.expand(spec) if r.method == "ACMH")
     declared = st.declared_normalizations(manifest, acmh_entry, spec, acmh)
-    # No fork implements --no-debug-output yet and the harness passes none, so
-    # the global flag is declared but not in force.
+    # ACMH's invocation carries no --no-debug-output (it writes no debug
+    # artefacts), so the global flag is declared but not in force for it.
     debug = [d for d in declared if d.get("reversible") == "flag --no-debug-output"]
     assert debug and not any(d["in_force"] for d in debug)
     # ACMH's own "needs no action" entry is likewise not something in force.
     assert not any(
         d["in_force"] for d in declared if "needs no action" in d["description"]
     )
-    assert any(d["in_force"] and d["scope"] == "global" for d in declared)
+
+    apd_entry = sp.method_entry(manifest, "APD-MVS")
+    apd = next(r for r in sp.expand(spec) if r.method == "APD-MVS")
+    in_force = st.active_normalizations(manifest, apd_entry, spec, apd)
+    assert any(d.get("reversible") == "flag --no-debug-output" for d in in_force)
 
     cumvs_entry = sp.method_entry(manifest, "CUMVS")
     cumvs = next(r for r in sp.expand(spec) if r.method == "CUMVS")
-    cumvs_declared = st.declared_normalizations(manifest, cumvs_entry, spec, cumvs)
-    # CUMVS preprocesses with its own initializer, so the shared-converter
-    # normalization is declared globally but does not apply to it.
-    shared = [d for d in cumvs_declared if d.get("reversible") == "configuration author"]
-    assert shared and not any(d["in_force"] for d in shared)
-    assert "did not preprocess with the shared converter" in shared[0]["in_force_reason"]
-    # Its neighbour count does reach it, through the initializer's argv.
-    assert any(
-        d["in_force"] and d.get("reversible") == "flag --max-neighbors=20"
-        for d in cumvs_declared
-    )
+    assert st.active_normalizations(manifest, cumvs_entry, spec, cumvs) == []
+
+
+def test_a_borrowed_converter_is_recorded_as_the_lenders_file(write_spec, spec_dict, manifest):
+    """Quorum MVS ships no converter and runs ACMM's: the record names the file
+    that ran and its hash, and says whose it is."""
+    spec_dict["methods"] = ["quorum-mvs", "ACMM"]
+    spec = sp.load(write_spec(spec_dict), manifest)
+    runs = sp.expand(spec)
+    quorum = next(r for r in runs if r.method == "quorum-mvs")
+    acmm = next(r for r in runs if r.method == "ACMM")
+    record = st.converter_record(spec, sp.method_entry(manifest, "quorum-mvs"), quorum, ROOT)
+    lender = st.converter_record(spec, sp.method_entry(manifest, "ACMM"), acmm, ROOT)
+    assert record["kind"] == "borrowed" and record["borrowed_from"] == "ACMM"
+    assert lender["kind"] == "fork" and lender["borrowed_from"] is None
+    assert record["path"] == lender["path"]
+    assert record["path"].endswith("benchmark/methods/ACMM/colmap2mvsnet_acm.py")
+    assert record["sha256"] == lender["sha256"] and len(record["sha256"]) == 64
 
 
 def test_the_cumvs_initializer_is_identified_by_its_source(write_spec, spec_dict, manifest):

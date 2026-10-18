@@ -40,13 +40,22 @@ def test_the_manifest_describes_every_method_in_the_yaml(document, manifest):
     # source, which is the only thing the host can hash.
     assert cumvs["converter"]["kind"] == "initializer_source"
     assert cumvs["converter"]["path"].endswith("samples/app_initialize_ETH3D.cpp")
+    # Quorum MVS ships no converter and borrows ACMM's: the binding covers the
+    # file that actually prepares its input.
+    quorum = next(m for m in document["methods"] if m["name"] == "quorum-mvs")
+    acmm = next(m for m in document["methods"] if m["name"] == "ACMM")
+    assert quorum["converter"]["kind"] == "borrowed"
+    assert quorum["converter"]["borrowed_from"] == "ACMM"
+    assert quorum["converter"]["path"] == acmm["converter"]["path"]
+    assert quorum["converter"]["sha256"] == acmm["converter"]["sha256"]
 
 
 def test_the_manifest_hashes_the_build_inputs(document):
-    for key in ("dockerfile", "pyproject", "uv_lock", "shared_converter"):
+    for key in ("dockerfile", "pyproject", "uv_lock"):
         assert len(document[key]["sha256"]) == 64
     assert document["dockerfile"]["path"] == "benchmark/Dockerfile"
-    assert document["shared_converter"]["path"].endswith("colmap2mvsnet_acm_perf.py")
+    # The shared converter was removed with `norm10` (2026-10-18).
+    assert "shared_converter" not in document
     assert len(document["evaluator"]["sha"]) == 40
 
 

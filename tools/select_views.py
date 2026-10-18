@@ -1,13 +1,19 @@
 """Build a `pair.txt` with either the shared converter's view selection or CUMVS's.
 
+The shared converter (`benchmark/src/eval/colmap2mvsnet_acm_perf.py`) was
+removed from the harness on 2026-10-18 together with `norm10`; no method is
+prepared with it any more. It is cited below at its last commit, 024a30a, and
+the `acm` mode reproduces ITS selection, which is not that of the shipped ACM
+converters (it counted unique rather than duplicate tracks).
+
 The two are the same algorithm. Both score an image pair by the number of
 shared sparse tracks and reject the pair outright when the 75th-percentile
 triangulation angle over those tracks is below one degree; the ACM lineage's
-Gaussian angle weighting is present in `colmap2mvsnet_acm_perf.py:328` only as
+Gaussian angle weighting is present in `colmap2mvsnet_acm_perf.py@024a30a:328` only as
 a commented-out line, replaced by `score += 1`.
 
 They differ in one place. The converter takes the top `neighbours` by score
-with no `score > 0` filter (`colmap2mvsnet_acm_perf.py:492`), so a reference
+with no `score > 0` filter (`colmap2mvsnet_acm_perf.py@024a30a:492`), so a reference
 whose gate leaves fewer than that many survivors is **padded with pairs the
 gate rejected**. CUMVS filters first (`app_initialize_ETH3D.cpp:199`) and emits
 a shorter list, dropping the reference entirely when fewer than `min_neighbors`
@@ -32,7 +38,7 @@ from pathlib import Path
 def read_colmap(cal):
     """Camera centres and per-image sparse track ids, in COLMAP image-id order.
 
-    This is the converter's order (`colmap2mvsnet_acm_perf.py:402` sorts on
+    This is the converter's order (`colmap2mvsnet_acm_perf.py@024a30a:402` sorts on
     image id). CUMVS does NOT share it: it indexes by the order images appear in
     `images.txt` (`app_initialize_ETH3D.cpp:20`), and ETH3D writes that file in
     DESCENDING image id, so on playground and courtyard CUMVS index k is this

@@ -24,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from deviations import manifest as mf
-from deviations.manifest import SHARED_CONVERTER
 
 SCHEMA_VERSION = 1
 
@@ -93,20 +92,23 @@ def initializer_source(entry):
     return f"{entry['path']}/{source}" if source else None
 
 
-def converter_identity(repo_root, entry):
+def converter_identity(repo_root, entry, manifest=None):
     """What identifies this method's preprocessing step in the working tree.
 
     `kind: initializer_source` means the image builds a binary from this source
     and the source is the only thing the host can hash (M-006 open 3).
+    `kind: borrowed` means the method ships no converter and runs another
+    method's (`converter_source:` in methods.yaml, named in `borrowed_from`);
+    the lender's file is recorded under this method too, so that the binding
+    covers what actually prepares this method's input.
     """
+    if mf.borrows_converter(entry):
+        owner = mf.converter_lender(manifest, entry)
+        record = _file_record(repo_root, f"{owner['path']}/{owner['converter']}")
+        return {"kind": "borrowed", "borrowed_from": owner["name"], **record}
     if entry.get("converter"):
         record = _file_record(repo_root, f"{entry['path']}/{entry['converter']}")
         return {"kind": "converter", **record}
-    if mf.converter_source(entry) == "shared":
-        # Recorded per method as well as once at the top level: a method that
-        # consumes the shared converter in every configuration has no other
-        # preprocessing identity, and `kind: none` would claim it has none.
-        return {"kind": "shared", **_file_record(repo_root, SHARED_CONVERTER)}
     source = initializer_source(entry)
     if source:
         return {"kind": "initializer_source", **_file_record(repo_root, source)}
@@ -127,7 +129,7 @@ def compute(repo_root, manifest, now=None):
                 "provenance": entry.get("provenance"),
                 "fork_sha": head,
                 "dirty": dirty,
-                "converter": converter_identity(repo_root, entry),
+                "converter": converter_identity(repo_root, entry, manifest),
             }
         )
     evaluator, _ = _fork_state(repo_root / EVALUATOR_SUBMODULE)
@@ -137,7 +139,6 @@ def compute(repo_root, manifest, now=None):
         "dockerfile": _file_record(repo_root, DOCKERFILE),
         "pyproject": _file_record(repo_root, PYPROJECT),
         "uv_lock": _file_record(repo_root, UV_LOCK),
-        "shared_converter": _file_record(repo_root, SHARED_CONVERTER),
         "evaluator": {"path": EVALUATOR_SUBMODULE, "sha": evaluator},
         "methods": methods,
     }

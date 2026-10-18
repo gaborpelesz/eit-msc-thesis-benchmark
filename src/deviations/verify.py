@@ -140,7 +140,64 @@ def verify_passes(method, canonical, report):
     )
 
 
-def verify_files(method, root, report):
+def verify_borrowed_converter(method, root, report, manifest):
+    """`converter_source: <method>`: another method's shipped converter
+    prepares this one's input.
+
+    Admissible only while the lender is in the manifest, prepares its own input
+    with a converter it ships, and that file exists, and while this entry ships
+    none of its own and discloses the borrowing as a harness deviation that
+    names the lender.
+    """
+    name = method.get("name", "<unnamed>")
+    source = mf.converter_source(method)
+    try:
+        lender = mf.converter_lender(manifest, method)
+    except KeyError:
+        lender = None
+    report.check(
+        name,
+        f"borrowed converter: `{source}` exists",
+        lender is not None,
+        f"`converter_source: {source}` names no method in methods.yaml",
+    )
+    report.check(
+        name,
+        "borrowed converter: own converter is null",
+        method.get("converter") is None,
+        f"`converter_source: {source}` requires `converter: null` (found "
+        f"`{method.get('converter')}`)",
+    )
+    if lender is None:
+        return
+    report.check(
+        name,
+        f"borrowed converter: `{source}` prepares its own input",
+        not mf.borrows_converter(lender) and bool(lender.get("converter")),
+        f"`{source}` ships no converter of its own (`converter: "
+        f"{lender.get('converter')}`, `converter_source: {mf.converter_source(lender)}`)",
+    )
+    if lender.get("converter"):
+        path = root / lender["path"] / lender["converter"]
+        report.check(
+            name,
+            f"borrowed converter: {source}/{lender['converter']}",
+            path.is_file(),
+            f"{path} does not exist",
+        )
+    disclosed = any(
+        source in str(d.get("description", "")) and "converter" in str(d.get("description", "")).lower()
+        for d in method.get("harness_deviations") or []
+    )
+    report.check(
+        name,
+        "borrowed converter disclosed",
+        disclosed,
+        f"no harness deviation names `{source}` and its converter",
+    )
+
+
+def verify_files(method, root, report, manifest=None):
     """The paths methods.yaml promises must exist in the checked-out fork."""
     name = method.get("name", "<unnamed>")
     fork = root / method["path"]
@@ -154,26 +211,9 @@ def verify_files(method, root, report):
         f"{cmakelists} does not exist",
     )
 
-    source = mf.converter_source(method)
-    report.check(
-        name,
-        "converter_source",
-        source in mf.CONVERTER_SOURCES,
-        f"`{source}` is not one of {', '.join(mf.CONVERTER_SOURCES)}",
-    )
-
     converter = method.get("converter")
-    if source == "shared":
-        # The asymmetry this declares -- the shared converter under `author`
-        # too -- is a harness deviation on the entry, so it is only admissible
-        # while the file it names is where the manifest says it is.
-        report.check(
-            name,
-            "shared converter",
-            converter is None and (root / mf.SHARED_CONVERTER).is_file(),
-            f"`converter_source: shared` requires `converter: null` (found "
-            f"`{converter}`) and {root / mf.SHARED_CONVERTER} to exist",
-        )
+    if mf.borrows_converter(method):
+        verify_borrowed_converter(method, root, report, manifest)
     elif converter is None:
         initializer = method.get("initializer")
         if initializer is None and not mf.is_measurable(method):
@@ -500,7 +540,7 @@ def verify(manifest_path, arch=None, binaries=None, image=None):
     for method in data.get("methods", []) or []:
         verify_fields(method, report)
         verify_passes(method, canonical, report)
-        verify_files(method, root, report)
+        verify_files(method, root, report, data)
         fork = verify_git(method, root, report)
         if fork is not None:
             verify_commits(method, fork, report)

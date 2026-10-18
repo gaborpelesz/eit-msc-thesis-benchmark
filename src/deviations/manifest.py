@@ -36,19 +36,16 @@ MEASURABLE_STATUSES = ("active",)
 
 AFFECTS_VALUES = ("none", "timing", "memory", "quality", "io")
 
-# `converter_source:` in methods.yaml. Absent means `fork`: the method ships a
-# converter, `author` runs it and only a normalized configuration substitutes
-# the shared one. `shared` means the method ships none at all, so the shared
-# converter is what prepares its input in EVERY configuration, `author`
-# included -- an asymmetry with every other method's `author` that has to be
-# declared here rather than inferred from a null `converter:`, which CUMVS also
-# has for an entirely different reason.
-CONVERTER_SOURCES = ("fork", "shared")
-
-# The one converter that belongs to the harness rather than to a method,
-# relative to the superproject root. `norm10` substitutes it for every method,
-# and a `converter_source: shared` method consumes it in every configuration.
-SHARED_CONVERTER = "benchmark/src/eval/colmap2mvsnet_acm_perf.py"
+# `converter_source:` in methods.yaml. Absent (or `fork`) means the method
+# prepares its own input: with the converter its fork ships (`converter:`), or,
+# for CUMVS, with its compiled initializer. Any other value is the NAME of
+# another method in this manifest whose shipped converter is borrowed unchanged:
+# the borrowing method ships no converter of its own (`converter: null`), so the
+# lender's script prepares its input, run from the lender's directory in the
+# image. That is declared here rather than inferred from a null `converter:`,
+# which CUMVS also has for an unrelated reason, and `deviations verify` checks
+# that the lender exists and ships the file.
+CONVERTER_SOURCE_OWN = "fork"
 
 REQUIRED_METHOD_FIELDS = (
     "name",
@@ -142,8 +139,31 @@ def is_measurable(entry):
 
 
 def converter_source(entry):
-    """Where this method's input preparation comes from: `fork` or `shared`."""
-    return entry.get("converter_source") or "fork"
+    """`fork` when the method prepares its own input, else the lender's name."""
+    return entry.get("converter_source") or CONVERTER_SOURCE_OWN
+
+
+def borrows_converter(entry):
+    """Does this method run another method's shipped converter?"""
+    return converter_source(entry) != CONVERTER_SOURCE_OWN
+
+
+def converter_lender(manifest, entry):
+    """The manifest entry whose shipped converter prepares `entry`'s input.
+
+    None when the method prepares its own input. Raises KeyError when
+    `converter_source` names a method that is not in the manifest -- a state
+    `deviations verify` refuses, so a caller past the gate never sees it.
+    """
+    if not borrows_converter(entry):
+        return None
+    name = converter_source(entry)
+    for candidate in (manifest or {}).get("methods") or []:
+        if candidate.get("name") == name:
+            return candidate
+    raise KeyError(
+        f"{entry.get('name')}: `converter_source: {name}` names no method in methods.yaml"
+    )
 
 
 def is_initialised_submodule(fork_dir):

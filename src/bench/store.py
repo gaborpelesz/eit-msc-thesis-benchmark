@@ -111,10 +111,6 @@ def invocation_context(spec, entry, run, result=None):
         "removed_flags": sorted(
             {t.split("=", 1)[0] for t in template if t.startswith("-")} - executed
         ),
-        # The shared converter is the one normalization whose presence is not a
-        # flag: CUMVS preprocesses with its own initializer under every
-        # configuration, so the substitution never happens for it.
-        "shared_converter": any("colmap2mvsnet_acm_perf" in t for t in preprocess),
         "preprocess_argv": list(preprocess),
         "debug_output": spec.debug_output,
     }
@@ -125,20 +121,14 @@ def normalization_in_force(deviation, context, run):
 
     R-REP-01 asks what was in force for *this* run, so the answer is read off
     the executed invocation rather than off the manifest text: a global
-    normalization that no argv carries (the `--no-debug-output` flag, which no
-    fork implements yet) and one that does not apply to the method (the shared
-    converter, for CUMVS) are not in force, whatever the manifest declares.
+    normalization that no argv carries (the `--no-debug-output` flag for a
+    method whose invocation omits it, or under `debug_output: upstream`) is not
+    in force, whatever the manifest declares.
     """
     reversible = deviation.get("reversible")
     text = "" if reversible in (None, False, True) else str(reversible).strip()
     if not text or text.lower() in ("false", "none", "no"):
         return False, "no reversal is declared and no argv shows it in force"
-    if text == "configuration author":
-        if run.configuration == "author":
-            return False, "reversed by the `author` configuration"
-        if not context["shared_converter"]:
-            return False, "this run did not preprocess with the shared converter"
-        return True, "the shared converter preprocessed this run"
     if text.startswith("flag "):
         flag = text.split(None, 1)[1].split("=", 1)[0].split()[0]
         if flag in context["flags"]:
@@ -187,17 +177,15 @@ def parameters(spec, manifest, entry, run, repo_root):
     """The complete parameter set the run was executed with (R-RUN-02).
 
     Most methods compile their parameters in, so what varies between runs of
-    one fork is the configuration, the converter and, for MP-MVS, a config
-    file whose contents are captured here.
+    one fork is the invocation and, for MP-MVS, a config file whose contents
+    are captured here. Which converter prepared the input is the separate
+    `converter` field of the record (`converter_record`).
     """
     configuration = (manifest.get("configurations") or {}).get(run.configuration, {})
     params = {
         "configuration": run.configuration,
         "neighbours": configuration.get("neighbours"),
         "converter_kind": configuration.get("converter"),
-        "converter_args": spec.converter_args.get(run.configuration, []),
-        "initializer_args": spec.initializer_args.get(run.configuration, []),
-        "padding": spec.padding,
         "timeout_s": spec.timeout_s,
         "invocation": entry.get("invocation"),
         "config_file": None,
@@ -227,10 +215,13 @@ def parameters(spec, manifest, entry, run, repo_root):
 def converter_record(spec, entry, run, repo_root):
     """R-EXP-06: what preprocessed this run, and what identifies it.
 
-    CUMVS's initializer is a binary that exists only inside the image, so the
-    host has no file to hash; its identity is the hash of the source the image
-    was built from (`identity: "source"`, D24 / M-006 open 3), and the image
-    manifest in the fingerprint binds that source to the binary that ran.
+    `kind` is `fork` (the method's own shipped converter), `borrowed` (another
+    method's shipped converter, named by `converter_source` in methods.yaml and
+    recorded in `borrowed_from`) or `initializer`. CUMVS's initializer is a
+    binary that exists only inside the image, so the host has no file to hash;
+    its identity is the hash of the source the image was built from
+    (`identity: "source"`, D24 / M-006 open 3), and the image manifest in the
+    fingerprint binds that source to the binary that ran.
     """
     from . import image_manifest as imf
     from .evaluate import sha256_file
@@ -242,8 +233,12 @@ def converter_record(spec, entry, run, repo_root):
         "identity": "file",
         "source_path": None,
         "source_sha256": None,
+        "borrowed_from": None,
     }
-    if entry.get("converter") is None:
+    if mf.borrows_converter(entry):
+        owner = mf.converter_lender(spec.manifest, entry)
+        record.update(kind="borrowed", borrowed_from=owner["name"])
+    elif entry.get("converter") is None:
         source = imf.initializer_source(entry)
         record.update(
             kind="initializer",
@@ -258,12 +253,10 @@ def converter_record(spec, entry, run, repo_root):
             ),
         )
         return record
-    if run.configuration == "author":
-        path = Path(repo_root) / entry["path"] / entry["converter"]
-        record["kind"] = "fork"
     else:
-        path = Path(__file__).resolve().parents[1] / "eval" / "colmap2mvsnet_acm_perf.py"
-        record["kind"] = "shared"
+        owner = entry
+        record["kind"] = "fork"
+    path = Path(repo_root) / owner["path"] / owner["converter"]
     try:
         digest = sha256_file(path)
     except OSError:

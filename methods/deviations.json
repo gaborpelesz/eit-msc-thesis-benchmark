@@ -30,23 +30,15 @@
     {
       "affects": "timing",
       "class": "build",
-      "description": "ETH3D evaluator. Scoring runs against the gaborpelesz fork of ETH3D/multi-view-evaluation rather than upstream, built CMAKE_BUILD_TYPE=Release with MVE_PCL_IO_FALLBACK=OFF, MVE_LTO=OFF and the fork's MVE_NATIVE_ARCH default (ON). ThinLTO is off because the image carries no llvm-ar/llvm-ranlib, so CMake's IPO probe fails and skips it silently; the flag is set explicitly so the build stops requesting an optimisation it does not receive. Every number below was measured on a non-LTO binary. The fork changes only how fast the scoring runs: it adds a lean PLY reader in place of PCL's general one, parallelises the grid build, and raises -O2 to -O3 with ThinLTO, and its own gate hashes the twelve per-point classification clouds as well as the four printed result lines. Independently re-verified here on six real campaign clouds (6.1M to 40.2M points, Quorum MVS / APD-MVS / ACMMP / MP-MVS) at the campaign's own tolerances: max absolute difference 0.000e+00 over all 90 cells, 398.4 s to 51.0 s end to end; and inside the campaign image on delivery_area at 43.7M points, 129.05 s to 14.75 s with every printed digit unchanged. The quality of a measurement is therefore unaffected and only the cost of taking it moves. MVE_NATIVE_ARCH=ON means the built layer is valid only on the ISA it was compiled on -- the fork's CMakeLists documents that this program is not invariant to FMA contraction -- which the campaign's hardware-fingerprint binding already enforces. No campaign predating the swap needs rescoring, but a campaign must not mix evaluator builds.",
+      "description": "ETH3D evaluator. Scoring runs against the gaborpelesz fork of ETH3D/multi-view-evaluation rather than upstream, built CMAKE_BUILD_TYPE=Release with MVE_PCL_IO_FALLBACK=ON, MVE_LTO=OFF and the fork's MVE_NATIVE_ARCH default (ON). ThinLTO is off because the image carries no llvm-ar/llvm-ranlib, so CMake's IPO probe fails and skips it silently; the flag is set explicitly so the build stops requesting an optimisation it does not receive. Every number below was measured on a non-LTO binary. The fork changes only how fast the scoring runs: it adds a lean PLY reader in place of PCL's general one, parallelises the grid build, and raises -O2 to -O3 with ThinLTO, and its own gate hashes the twelve per-point classification clouds as well as the four printed result lines. Independently re-verified here on six real campaign clouds (6.1M to 40.2M points, Quorum MVS / APD-MVS / ACMMP / MP-MVS) at the campaign's own tolerances: max absolute difference 0.000e+00 over all 90 cells, 398.4 s to 51.0 s end to end; and inside the campaign image on delivery_area at 43.7M points, 129.05 s to 14.75 s with every printed digit unchanged. The quality of a measurement is therefore unaffected and only the cost of taking it moves. That six-cloud check omitted CUMVS, which is the one method of the fourteen writing ASCII PLY (F-074) and so the one the lean reader declines; MVE_PCL_IO_FALLBACK was OFF, and its four outdoor-four-scene runs consequently failed to score. From c703dfb the option is ON: fast_ply is still tried first and still serves the nine binary-writing methods, and PCL's general reader is reached only for what it declines. Two gates were run on this host and image before the switch was accepted -- the ON build reproduces all fifteen printed cells of the upstream evaluator's stored CUMVS delivery_area scores (f1@2cm 0.859716), and matches the OFF build cell for cell on a binary cloud. The first of those is also the MVE_NATIVE_ARCH re-gate that the fork's CMakeLists asks for on any host whose baseline ISA lacks FMA, which had not been done on x86-64 until now. MVE_NATIVE_ARCH=ON means the built layer is valid only on the ISA it was compiled on -- the fork's CMakeLists documents that this program is not invariant to FMA contraction -- which the campaign's hardware-fingerprint binding already enforces. No campaign predating the swap needs rescoring, but a campaign must not mix evaluator builds.",
       "evidence": "benchmark/Dockerfile; benchmark/eth3d/perf-harness/README.md; F-073 verify block",
       "reversible": false,
       "status": "active"
     },
     {
-      "affects": "quality,timing",
-      "class": "normalization",
-      "description": "In the `norm10` configuration one shared converter, `colmap2mvsnet_acm_perf`, replaces the shipped converter of every method and emits 10 source views instead of the shipped 20. View selection is byte-identical in all five shipped variants, so the substitution changes no neighbour ranking; it equalises the image bytes and intrinsics that variants D/E (APD-MVS, DVP-MVS, DPE-MVS) otherwise pad, re-encode and rescale. Applies to `norm10` only; `author` runs each fork's own converter (R-EXP-06). Padding under `norm10` is all-or-none per scene (R-EXP-09).",
-      "evidence": "param-survey.md \u00a7 C; decisions D02, D18",
-      "reversible": "configuration author",
-      "status": "active"
-    },
-    {
       "affects": "timing,io",
       "class": "normalization",
-      "description": "Debug artefact output disabled in every configuration behind a single `--no-debug-output` flag, with the upstream behaviour left as the binary's default. Upstream ships debug output ON in seven of the ten campaign methods: DPE-MVS's DEBUG_COMPLEX (a full-resolution D2H copy plus a JPEG encode per RunPatchMatch) and show_medium_result=true (3 JPEGs per image pass, plus 2 per edge pre-pass), APD-MVS's show_medium_result forced true in main (3 JPEGs per image pass), MP-MVS's four config.yaml switches plus an unconditional costs.jpg per image pass, HPM-MVS's depths_prior.dmb per prior pass, HPM-MVS++'s triangulation*.png and up to two depths_prior*.dmb per prior pass, and the triangulation.png of ACMP, ACMMP and MP-MVS. Every fork's default is the upstream behaviour, config.yaml and DPE's #define DEBUG_COMPLEX included; the flag only adds a way to skip the writes at run time. ACMH and ACMM write no debug artefacts and take no flag; CUMVS writes none unless -d is given and its OpenCV CommandLineParser rejects unknown keys, so the flag must NOT be passed to it. Per policy rule 1 both settings are measured in the pilot so the pair is a result, not just a disclosure.",
+      "description": "Debug artefact output disabled behind a single `--no-debug-output` flag, with the upstream behaviour left as the binary's default. Upstream ships debug output ON in seven of the ten campaign methods: DPE-MVS's DEBUG_COMPLEX (a full-resolution D2H copy plus a JPEG encode per RunPatchMatch) and show_medium_result=true (3 JPEGs per image pass, plus 2 per edge pre-pass), APD-MVS's show_medium_result forced true in main (3 JPEGs per image pass), MP-MVS's four config.yaml switches plus an unconditional costs.jpg per image pass, HPM-MVS's depths_prior.dmb per prior pass, HPM-MVS++'s triangulation*.png and up to two depths_prior*.dmb per prior pass, and the triangulation.png of ACMP, ACMMP and MP-MVS. Every fork's default is the upstream behaviour, config.yaml and DPE's #define DEBUG_COMPLEX included; the flag only adds a way to skip the writes at run time. ACMH and ACMM write no debug artefacts and take no flag; CUMVS writes none unless -d is given and its OpenCV CommandLineParser rejects unknown keys, so the flag must NOT be passed to it. Per policy rule 1 both settings are measured in the pilot so the pair is a result, not just a disclosure.",
       "evidence": "fork-audit.md \u00a7 B.8",
       "reversible": "flag --no-debug-output",
       "status": "active"
@@ -148,18 +140,6 @@
       "fork_sha": "048d479cb2a778caac2adfdb4acf260c9279af74",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "none",
           "class": "normalization",
           "description": "R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts. The harness must NOT pass --no-debug-output to it -- the binary has no such flag.",
@@ -241,18 +221,6 @@
       ],
       "fork_sha": "8ec132477725181bed29273f053f3b66aa8b20a9",
       "harness_deviations": [
-        {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
         {
           "affects": "none",
           "class": "normalization",
@@ -345,21 +313,9 @@
       "fork_sha": "0837cc664ad749bd47a7414007411d22cc7715ba",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -457,21 +413,9 @@
       "fork_sha": "aa6e3cf0f440eed1b881de8917d80784d0a12c8b",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -605,27 +549,9 @@
       "fork_sha": "b105b0b202d81ea2f50f9033196c6ddc93ff8982",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf (with --padding if the scene needs it, then for every method) instead of the fork's own converter, which pads AND re-encodes AND optionally rescales. author runs the fork's own converter.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "quality,timing",
-          "class": "normalization",
-          "description": "Zero-padding of every image to the scene maximum, required by CheckImages(). Applied to this method only, so its input pixels differ from the non-padding methods' - a disclosed asymmetry, not an equalisation.",
-          "reversible": "flag --padding"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -807,21 +733,9 @@
       "fork_sha": "190d36ac3a71e473d87e3113c0f063cafa6e680d",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -950,26 +864,32 @@
           "sha": "1ad8aa7cd887e2d0e5fa44cedf80768a807fabf9",
           "subject": "normalization: add --no-debug-output to suppress the prior debug artefacts",
           "upstream_ref": "ProcessProblem prior blocks, main.cpp:200, 249, 306, 357, 395 (cv::imwrite(triangulation_path, ...) and the depths_prior*.dmb writes) (CLinvx/HPM-MVS_plusplus @ 946bebd)"
-        }
-      ],
-      "fork_sha": "1ad8aa7cd887e2d0e5fa44cedf80768a807fabf9",
-      "harness_deviations": [
-        {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
         },
         {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
+          "affects": "timing",
+          "deviation": "instrumentation",
+          "rationale": "The canonical output_write phase must cover the PLY export in every method so that runtime can be reported with and without output I/O. In the other forks the PLY write is a nested output_write span, which the harness separates from fusion's self time; here it had no span, so HPM-MVS++'s fusion self time included the write and its output_write row was missing, making that split incomparable across methods.",
+          "reversible": "flag -DBENCH_PHASES=0 (compile), env MVS_BENCH_PHASES (run)",
+          "sha": "59d4d563c831863e6608dc6632be7431742a8d93",
+          "subject": "instrumentation: put the output_write span on ExportPointCloud, the PLY writer this binary uses",
+          "upstream_ref": "ExportPointCloud (HPM.cpp), called from RunFusion_Sky_Strict and RunFusion (main.cpp) (CLinvx/HPM-MVS_plusplus @ 946bebd)"
         },
         {
           "affects": "timing,io",
+          "deviation": "normalization",
+          "rationale": "R-EXP-11 requires debug artefact output disabled in every configuration so that no method is charged for I/O that others do not do. The earlier flag claimed to suppress every prior debug write but left this one active, so HPM-MVS++ still paid for PNG encoding and disk writes inside the measured region. The binary's own default stays at the upstream behaviour so the pair can still be measured.",
+          "reversible": "flag --no-debug-output",
+          "sha": "3097e82dc8cf846327ac2de3a3d4ced933a003f0",
+          "subject": "normalization: gate the triangulationN.png write behind --no-debug-output",
+          "upstream_ref": "ProcessProblem hpm_scale_distance != 0 prior block, main.cpp cv::imwrite(triangulation_path, srcImage) (CLinvx/HPM-MVS_plusplus @ 946bebd)"
+        }
+      ],
+      "fork_sha": "3097e82dc8cf846327ac2de3a3d4ced933a003f0",
+      "harness_deviations": [
+        {
+          "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -1130,18 +1050,6 @@
       "fork_sha": "0f792f27241498cb5d5fdaa3055f8c9bdc4301e8",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "none",
           "class": "interface",
           "description": "The harness supplies the config file location as the second argument ({config} -> config_path). Recorded here because the choice of which config file a run uses lives in the harness, not in the fork, and the parameters in it belong in the run record.",
@@ -1150,7 +1058,7 @@
         {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -1257,27 +1165,9 @@
       "fork_sha": "5f5a8bacfc912acac42a62c020e3269079ea3be2",
       "harness_deviations": [
         {
-          "affects": "quality",
-          "class": "normalization",
-          "description": "norm10 only: shared colmap2mvsnet_acm_perf (with --padding if the scene needs it, then for every method) instead of the fork's own converter, which pads AND re-encodes AND optionally rescales. author runs the fork's own converter.",
-          "reversible": "configuration author"
-        },
-        {
-          "affects": "quality,timing",
-          "class": "normalization",
-          "description": "Zero-padding of every image to the scene maximum, required by CheckImages().",
-          "reversible": "flag --padding"
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "norm10: converter emits 10 source views instead of the shipped 20.",
-          "reversible": "flag --neighbours=20"
-        },
-        {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "Debug artefact output disabled in both configurations by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
+          "description": "Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes.",
           "reversible": "flag --no-debug-output"
         }
       ],
@@ -1345,20 +1235,20 @@
         {
           "affects": "none",
           "class": "interface",
-          "description": "Preprocessing is app_initialize_ETH3D rather than the shared converter, because CUMVS consumes a different input format entirely. Both do view selection and both are excluded from the measured region, which is comparable - but it must be stated, not assumed.",
+          "description": "Preprocessing is app_initialize_ETH3D rather than a colmap2mvsnet converter, because CUMVS consumes a different input format entirely. Both do view selection and both are excluded from the measured region, which is comparable - but it must be stated, not assumed. Unlike the converters it copies no image, so CUMVS decodes the original ETH3D JPEGs rather than a re-encoded copy.",
           "reversible": false
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "\"norm10: --max-neighbors=10 passed to app_initialize_ETH3D (the shipped value is 20), the CUMVS-side equivalent of the shared converter's neighbour count.\"",
-          "reversible": "flag --max-neighbors=20"
         },
         {
           "affects": "none",
           "class": "normalization",
           "description": "R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts. The harness must NOT pass --no-debug-output to it -- the binary has no such flag.",
           "reversible": false
+        },
+        {
+          "affects": "timing",
+          "class": "instrumentation",
+          "description": "MVS_BENCH_SYNC=1 for this method only (campaign spec key `method_env_by_method`, D25 addendum, 2026-09-29). CUMVS is the one method with kernel launches not followed by a synchronise, so without a device sync at each phase boundary the phase timer books GPU work to whichever later phase waits for it: in the 2080 Ti shakedown its patchmatch.init share read 0.90 % unsynced against 1.64 % synced, for a wall-time difference of -1.2 s with a 95 % CI through zero (M-009, pilot-b-sync). Every fork's vendored bench_timer.h reads the variable, so it is set per method, never campaign-wide. Recorded per run in run.json (`mvs_bench_sync`, `method_env_json`).",
+          "reversible": "env MVS_BENCH_SYNC unset"
         }
       ],
       "name": "CUMVS",
@@ -1370,31 +1260,31 @@
     },
     {
       "fork_deviations": [],
-      "fork_sha": "6b4c85de47bb00373e386fd137410756406f803a",
+      "fork_sha": "27021473c69f8ff36186b6f126d4704ec95656d1",
       "harness_deviations": [
         {
           "affects": "timing,io",
           "class": "normalization",
-          "description": "`--with-colour` is passed in every configuration. The five published methods measured alongside it write red/green/blue as part of fusion, so their clouds carry colour and theirs is the cost of producing it; this method's fusion emits geometry only and reads colour back on the host in a separate pass, which is off by default. Left off, it would be doing strictly less work than the methods it is timed against, and the comparison would favour it for a reason that has nothing to do with the algorithm. Measured cost of the pass: delivery_area 228.136 s with against 228.493 s without (inside the 0.000058 F1 seed noise band for this configuration, i.e. not resolvable), pipes 53.272 s against 53.093 s. It also makes the clouds visually comparable, which the geometry-only output is not.",
+          "description": "`--with-colour` is passed. The five published methods measured alongside it write red/green/blue as part of fusion, so their clouds carry colour and theirs is the cost of producing it; this method's fusion emits geometry only and reads colour back on the host in a separate pass, which is off by default. Left off, it would be doing strictly less work than the methods it is timed against, and the comparison would favour it for a reason that has nothing to do with the algorithm. Measured cost of the pass: delivery_area 228.136 s with against 228.493 s without (inside the 0.000058 F1 seed noise band for this configuration, i.e. not resolvable), pipes 53.272 s against 53.093 s. It also makes the clouds visually comparable, which the geometry-only output is not.",
           "reversible": "flag omit --with-colour"
         },
         {
-          "affects": "quality",
+          "affects": "quality,timing",
           "class": "interface",
-          "description": "IT SHIPS NO CONVERTER. The shared colmap2mvsnet_acm_perf prepares its input in BOTH configurations, `author` included, which no other method's `author` does - every other method runs its own converter there and only `norm10` substitutes the shared one. Its `author` input is therefore byte-comparable with the ACM-lineage methods' (whose shipped converters are view-selection-identical to the shared one) but NOT with APD-MVS's or DPE-MVS's, whose own converters pad, re-encode and optionally rescale. Declared as `converter_source: shared`.",
+          "description": "IT SHIPS NO CONVERTER. ACMM's shipped converter, benchmark/methods/ACMM/colmap2mvsnet_acm.py (/sota/ACMM/ in the image), prepares its input, unchanged and with the same arguments ACMM's own preprocessing gets (`converter_source: ACMM`, author's decision 2026-10-18). It therefore reads the same pair.txt and the same re-encoded images as ACMM: on ETH3D that converter re-encodes every `*.JPG` (its `endswith(\".jpg\")` copy test is case-sensitive, colmap2mvsnet_acm.py:447), as every shipped converter of the baselines does. Its reader accepts the ACM cam-file variant (quorum-mvs docs/03-io-contract.md:53). Until 2026-10-18 the harness's own colmap2mvsnet_acm_perf prepared it instead; that converter byte-copied the JPEGs and scored views differently (unique rather than duplicate track counting), so the quorum-v1 and quorum-v2 records were made from original pixels and a different view selection than any baseline's, and are not input-comparable with campaign-01/02. The run record names the file that ran (`converter.kind: borrowed`, `borrowed_from: ACMM`, path, sha256).",
           "reversible": false
         },
         {
           "affects": "timing,memory,quality",
           "class": "normalization",
-          "description": "--num-source-views 20 in every configuration, against a shipped default of 10. 20 is what every other method's own converter emits under `author`, so this equalises the view budget with the baselines it is compared against; the value is a run-time flag, not a rebuild.",
+          "description": "--num-source-views 20, against a shipped default of 10. 20 is the pair.txt list-length cap the baselines' converters write (min(20, N-1)), so this lets the method read the whole list its converter wrote, as the baselines do; the value is a run-time flag, not a rebuild.",
           "reversible": "flag --num-source-views 10"
         },
         {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "\"norm10: the shared converter emits 10 source views instead of 20. Because the same converter also prepares this method's `author` input, its author->norm10 delta is a PURE view-count effect - the converter effect that confounds every other method's delta (param-survey \u00a7 C) is absent here, which makes it the reference against which the others' confounding can be read.\"",
-          "reversible": "flag --neighbours=20"
+          "affects": "timing,quality",
+          "class": "interface",
+          "description": "--levels by width: 4 at 3200 (every number measured before 2026-10-05) and 3 at 1600, from `width_params`. With --size-bound 500 the pyramid of a 1600-wide image halves only to three levels above the floor, so the binary refuses --levels 4 at that width (exit 2 at start-up, quorum-v1-shakedown, 2026-10-05: \"--levels 4 but image 0 halves to 3 level(s) above the 500 px floor\"). Author, 2026-10-05.",
+          "reversible": false
         },
         {
           "affects": "none",

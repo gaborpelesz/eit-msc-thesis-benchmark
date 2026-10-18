@@ -210,32 +210,34 @@ def resolve_invocation(spec, entry, run):
 def preprocess_argv(spec, entry, run):
     """The converter (or CUMVS's initialiser) as a container argv.
 
-    Under `author` the fork's own converter is used (R-EXP-06); under any other
-    configuration the shared converter, with the configuration's arguments
-    (R-EXP-08). A method declaring `converter_source: shared` ships no
-    converter of its own, so the shared one prepares its input in every
-    configuration, `author` included.
+    The fork's own converter is used (R-EXP-06). A method declaring
+    `converter_source: <method>` ships no converter of its own and runs that
+    method's shipped converter, unchanged, from the lender's directory in the
+    image; the lender is resolved from the manifest the spec was validated
+    against.
     """
     values = placeholder_values(spec, entry, run)
-    shared_converter = mf.converter_source(entry) == "shared"
-    if entry.get("converter") is None and not shared_converter:
+    if mf.borrows_converter(entry):
+        if spec.manifest is None:
+            raise RunnerError(
+                f"{entry['name']}: `converter_source: {mf.converter_source(entry)}` "
+                "cannot be resolved without the manifest; load the spec with it"
+            )
+        try:
+            owner = mf.converter_lender(spec.manifest, entry)
+        except KeyError as exc:
+            raise RunnerError(str(exc)) from None
+        if not owner.get("converter"):
+            raise RunnerError(
+                f"{entry['name']}: `converter_source: {owner['name']}` ships no converter"
+            )
+    elif entry.get("converter") is None:
         if not entry.get("initializer_invocation"):
             raise RunnerError(f"{entry['name']}: no converter and no initializer in methods.yaml")
-        argv = [t.format(**values) for t in entry["initializer_invocation"]]
-        return argv + list(spec.initializer_args.get(run.configuration, []))
-
-    if run.configuration == "author" and not shared_converter:
-        converter = f"{container_method_root(spec, entry)}/{entry['converter']}"
-        extra = []
+        return [t.format(**values) for t in entry["initializer_invocation"]]
     else:
-        converter = spec.container.get(
-            "shared_converter", "/sota/.venv/bin/colmap2mvsnet_acm_perf"
-        )
-        extra = list(spec.converter_args.get(run.configuration, []))
-        if spec.padding == "all" or (
-            spec.padding == "required" and entry.get("requires_equal_image_sizes")
-        ):
-            extra.append("--padding")
+        owner = entry
+    converter = f"{container_method_root(spec, owner)}/{owner['converter']}"
 
     if converter.endswith(".py"):
         head = [spec.container["python"], converter]
@@ -246,7 +248,7 @@ def preprocess_argv(spec, entry, run):
         values["raw_scene_dir"],
         "--save_folder",
         values["dataset_dir"],
-    ] + extra
+    ]
 
 
 # The ACM-lineage converters read the calibration from `<dense_folder>/sparse`

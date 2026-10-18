@@ -36,22 +36,6 @@ DEFAULT_CONTAINER_PATHS = {
     "evaluator": "ETH3DMultiViewEvaluation",
 }
 
-# Argument lists the harness appends to the shared converter invocation, per
-# configuration name; a spec may override this map.
-DEFAULT_CONVERTER_ARGS = {
-    "author": [],
-    "norm10": ["--neighbours", "10"],
-}
-
-# CUMVS reads COLMAP output through its own initialiser, so the neighbour count
-# of a normalized configuration reaches it there (methods.yaml, CUMVS
-# harness_deviations).
-DEFAULT_INITIALIZER_ARGS = {
-    "author": [],
-    "norm10": ["--max-neighbors=10"],
-}
-
-
 class SpecError(Exception):
     """The specification cannot be executed as written."""
 
@@ -93,18 +77,18 @@ class Spec:
     paths: dict
     layout: dict
     container: dict
-    converter_args: dict
-    initializer_args: dict
     method_env: dict
     method_env_by_method: dict
     phase_timer: bool
     debug_output: str
-    padding: str
     tolerances: list
     primary_tolerance: float
     declared_fingerprint: dict
     evaluator_sha: str = None
     keep_intermediates: bool = False
+    # The parsed methods.yaml the spec was validated against, when it was: the
+    # runner resolves a borrowed converter (`converter_source: <method>`) from it.
+    manifest: dict = None
     extra: dict = field(default_factory=dict)
 
     @property
@@ -180,10 +164,27 @@ def load(path, manifest=None):
     layout.update(data.get("dataset_layout") or {})
     container = dict(DEFAULT_CONTAINER_PATHS)
     container.update(data.get("container_paths") or {})
-    converter_args = dict(DEFAULT_CONVERTER_ARGS)
-    converter_args.update(data.get("converter_args") or {})
-    initializer_args = dict(DEFAULT_INITIALIZER_ARGS)
-    initializer_args.update(data.get("initializer_args") or {})
+    # Keys of the retired `norm10` configuration and its shared converter
+    # (removed 2026-10-18). Refused rather than ignored: a specification that
+    # still sets them was written for a harness that no longer exists, and
+    # running it silently without them would measure something else.
+    retired = sorted(
+        k
+        for k in (
+            "converter_args",
+            "initializer_args",
+            "padding",
+            "scenes_have_equal_image_sizes",
+        )
+        if k in data
+    )
+    if retired:
+        raise SpecError(
+            f"{path}: {', '.join(f'`{k}`' for k in retired)} belonged to the shared "
+            "converter and the `norm10` configuration, both removed on 2026-10-18; "
+            "drop the key(s). Every method now prepares its input with its own "
+            "converter, or with the one methods.yaml `converter_source` names."
+        )
 
     # R-EXP-11: `off` passes the shared --no-debug-output flag to every method
     # whose invocation carries it; `upstream` removes the token, so the method
@@ -202,16 +203,6 @@ def load(path, manifest=None):
         raise SpecError(
             f"{path}: `debug_output` must be `off` (R-EXP-11 in force) or "
             "`upstream` (the released behaviour)"
-        )
-
-    padding = str(data.get("padding", "none"))
-    # `required` (D33, amending R-EXP-09): the shared converter pads exactly the
-    # methods whose `requires_equal_image_sizes` is true, which is what their
-    # own converters do under `author` (F-006), so `author` and the shared
-    # configurations give every method the same kind of input.
-    if padding not in ("none", "all", "required"):
-        raise SpecError(
-            f"{path}: `padding` must be `none`, `all` or `required` (R-EXP-09, D33)"
         )
 
     campaign = str(_require(data, "campaign", str(path)))
@@ -246,8 +237,6 @@ def load(path, manifest=None):
         paths=paths,
         layout=layout,
         container=container,
-        converter_args=converter_args,
-        initializer_args=initializer_args,
         method_env=dict(data.get("method_env") or {}),
         method_env_by_method={
             str(name): dict(env or {})
@@ -255,7 +244,6 @@ def load(path, manifest=None):
         },
         phase_timer=bool(data.get("phase_timer", True)),
         debug_output=debug_output,
-        padding=padding,
         tolerances=[float(t) for t in (data.get("tolerances") or DEFAULT_TOLERANCES)],
         primary_tolerance=float(
             data.get("primary_tolerance", DEFAULT_PRIMARY_TOLERANCE)
@@ -284,13 +272,10 @@ def load(path, manifest=None):
                 "paths",
                 "dataset_layout",
                 "container_paths",
-                "converter_args",
-                "initializer_args",
                 "method_env",
                 "method_env_by_method",
                 "phase_timer",
                 "debug_output",
-                "padding",
                 "tolerances",
                 "primary_tolerance",
                 "fingerprint",
@@ -317,6 +302,7 @@ def load(path, manifest=None):
 
     if manifest is not None:
         validate_against_manifest(spec, manifest)
+        spec.manifest = manifest
     return spec
 
 
@@ -352,60 +338,6 @@ def validate_against_manifest(spec, manifest):
                 f"method `{name}` {verdict} and may not be measured. "
                 f"Reason: {reason}"
             )
-        # R-EXP-09: under a shared converter, padding is applied to every
-        # method or to none, so a method that enforces equal image sizes
-        # forces the whole batch's choice and the operator has to make it.
-        shared = [c for c in spec.configurations if c != "author"]
-        declared_equal = bool(spec.data.get("scenes_have_equal_image_sizes", False))
-        if (
-            entry.get("requires_equal_image_sizes")
-            and shared
-            and spec.padding not in ("all", "required")
-        ):
-            for scene in spec.scenes:
-                for width in spec.widths:
-                    sizes = scene_image_sizes(spec.raw_scene_dir(scene, width))
-                    if sizes is None and not declared_equal:
-                        raise SpecError(
-                            f"method `{name}` aborts unless every image has the "
-                            f"same size, configuration(s) {', '.join(shared)} use "
-                            f"the shared converter, and scene `{scene}` is not on "
-                            "disk to check. Either set `padding: all` or `required`, or assert "
-                            "`scenes_have_equal_image_sizes: true` (R-EXP-09)."
-                        )
-                    if sizes is not None and len(sizes) > 1:
-                        dims = ", ".join(f"{w}x{h}:{n}" for (w, h), n in sizes.items())
-                        raise SpecError(
-                            f"scene `{scene}` at width {width} has {len(sizes)} image "
-                            f"sizes ({dims}); method `{name}` would abort and "
-                            "padding is off. Choose a uniform scene (F-021) or set "
-                            "`padding: all` or `required` (R-EXP-09, D33)."
-                        )
-
-
-def scene_image_sizes(raw_scene_dir):
-    """Distinct (width, height) → image count from the scene's COLMAP text
-    calibration, or None when the scene is not on disk. The `python -m eth3d
-    --width` rescale rewrites cameras.txt, so this reads the sizes the methods
-    will actually see."""
-    cal = Path(raw_scene_dir) / "dslr_calibration_undistorted"
-    if not (cal / "cameras.txt").is_file() or not (cal / "images.txt").is_file():
-        return None
-    cams = {}
-    for line in (cal / "cameras.txt").read_text().splitlines():
-        if line.startswith("#") or not line.strip():
-            continue
-        f = line.split()
-        cams[f[0]] = (int(f[2]), int(f[3]))
-    counts = {}
-    for line in (cal / "images.txt").read_text().splitlines():
-        f = line.split()
-        # An image row has exactly ten fields; the POINTS2D row that follows it
-        # has a multiple of three (possibly zero).
-        if len(f) == 10 and not line.startswith("#"):
-            size = cams[f[8]]
-            counts[size] = counts.get(size, 0) + 1
-    return counts
 
 
 def _matches(run, rule):

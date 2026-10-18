@@ -30,22 +30,28 @@ def test_cumvs_is_not_attributed_to_the_author(manifest):
     assert sp.method_entry(manifest, "CUMVS")["provenance"] == "third-party-optimization"
 
 
-def test_it_ships_no_converter_and_says_so(manifest):
+def test_it_ships_no_converter_and_borrows_acmms(manifest):
     entry = _entry(manifest)
     assert entry["converter"] is None
-    assert mf.converter_source(entry) == "shared"
-    # The asymmetry is what has to be disclosed, not the null field.
+    assert mf.converter_source(entry) == "ACMM"
+    assert mf.converter_lender(manifest, entry)["name"] == "ACMM"
+    # The borrowing is what has to be disclosed, not the null field.
     assert any(
-        "converter" in str(d["description"]).lower() for d in entry["harness_deviations"]
+        "ACMM" in str(d["description"]) and "converter" in str(d["description"]).lower()
+        for d in entry["harness_deviations"]
     )
 
 
-def test_author_preprocessing_is_the_shared_converter(write_spec, spec_dict, manifest):
-    spec_dict.update(methods=[NAME], configurations=["author"])
+def test_its_preprocessing_is_acmms_shipped_converter(write_spec, spec_dict, manifest):
+    spec_dict.update(methods=[NAME, "ACMM"], configurations=["author"])
     spec = sp.load(write_spec(spec_dict), manifest)
-    run = sp.expand(spec)[0]
-    argv = rn.preprocess_argv(spec, _entry(manifest), run)
-    assert argv[0].endswith("colmap2mvsnet_acm_perf")
+    runs = sp.expand(spec)
+    quorum = next(r for r in runs if r.method == NAME)
+    acmm = next(r for r in runs if r.method == "ACMM")
+    argv = rn.preprocess_argv(spec, _entry(manifest), quorum)
+    assert argv[1] == "/sota/ACMM/colmap2mvsnet_acm.py"
+    # The same script with the same arguments: same pair.txt, same images.
+    assert argv == rn.preprocess_argv(spec, sp.method_entry(manifest, "ACMM"), acmm)
 
 
 def test_the_invocation_carries_a_per_repeat_seed_and_no_debug_flag(

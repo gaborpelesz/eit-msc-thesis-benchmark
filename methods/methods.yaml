@@ -31,7 +31,8 @@
 #   published-reference     the authors' own release accompanying a paper
 #   third-party-optimization an external, non-authorial optimization effort.
 #                           CUMVS is this. It is NOT the thesis author's work.
-#   own                     the thesis author's own reimplementation (none yet)
+#   own                     the thesis author's own method (Quorum MVS);
+#                           written from scratch, not a fork
 #
 # Path conventions:
 #   path            submodule path, relative to the repository root
@@ -41,18 +42,20 @@
 #                   <source_subdir>/build/<target>), as the Dockerfile produces
 #                   it. The container mirrors the fork root at /sota/<name>.
 #   converter       the converter script SHIPPED BY THE FORK, relative to the
-#                   fork root. The `author` configuration runs it (pipeline as
-#                   released); `norm10` substitutes the shared converter (see
-#                   configurations and global_deviations).
-#   converter_source `fork` (the default, and what `converter` above describes)
-#                   or `shared`. `shared` says the method ships no converter at
-#                   all, so the harness's colmap2mvsnet_acm_perf prepares its
-#                   input in EVERY configuration, `author` included. That makes
-#                   such a method's `author` unlike every other method's, and
-#                   the asymmetry is declared as a harness deviation on the
-#                   entry rather than left to be inferred from `converter:
-#                   null` -- which CUMVS also has, for the unrelated reason
-#                   that it preprocesses with a compiled initializer.
+#                   fork root. The `author` configuration (the only one) runs
+#                   it as released. Null for CUMVS, which prepares its input
+#                   with a compiled initializer (`initializer:`), and for a
+#                   method that borrows another's converter (below).
+#   converter_source absent (or `fork`): the method prepares its own input as
+#                   `converter`/`initializer` say. Otherwise the NAME of
+#                   another method in this file whose shipped converter is
+#                   borrowed unchanged, because this method ships none: the
+#                   lender's script runs from the lender's directory in the
+#                   image, with the lender's arguments. `deviations verify`
+#                   checks the lender exists and ships the file, and the
+#                   borrowing must be disclosed as a harness deviation naming
+#                   the lender. Run records record it as `converter.kind:
+#                   borrowed` with `borrowed_from`, path and sha256.
 #   output_ply      produced point cloud, relative to the PREPARED dataset dir
 #   invocation      argv template. Placeholders: {executable}, {dataset_dir},
 #                   {output_dir}, {gpu_index}, {config}, {repeat}. {config}
@@ -137,37 +140,37 @@ canonical_phases:
 # Configurations
 # --------------------------------------------------------------------------
 #
-# Both configurations are run and both are reported; the delta between them is
-# itself a result (param-survey § E.i). Neither configuration changes any
-# method's algorithm — the normalization here is entirely harness-level
-# (converter and neighbour count). Parameter normalization inside the forks is
-# explicitly OUT OF SCOPE for this campaign; see param-survey § E.ii/E.iii for
-# what it would cost.
+# One configuration. `norm10` -- a shared harness converter emitting 10
+# source views for every method -- was removed on 2026-10-18 together with
+# that converter (author's decision; git history is the record). Parameter
+# normalization inside the forks is explicitly OUT OF SCOPE; see param-survey
+# § E.ii/E.iii for what it would cost.
 
 configurations:
   author:
     description: >-
       Each method as its authors released it, modulo the recorded fork
-      deviations: the fork's own converter (including, for APD-MVS and DPE-MVS,
-      its padding and JPEG re-encoding), the shipped neighbour count (20) and
-      the shipped parameters. Decision D18 / R-EXP-06.
+      deviations: the fork's own converter, the shipped neighbour cap and the
+      shipped parameters. Decision D18 / R-EXP-06. On ETH3D all nine shipped
+      converters of the measured methods re-encode every image. The seven
+      ACM-lineage copies (ACMH, ACMM, ACMP, ACMMP, HPM-MVS, HPM-MVS++,
+      MP-MVS) copy a file only when `endswith(".jpg")`, a case-sensitive test
+      (ACMM/colmap2mvsnet_acm.py:447), and ETH3D's images are `*.JPG`, so each
+      is decoded and re-written by cv2.imwrite at its default JPEG quality 95;
+      the APD-MVS and DPE-MVS converters re-encode unconditionally
+      (APD-MVS/colmap2mvsnet.py:469) and also pad. CUMVS's initializer copies
+      no image and its binary decodes the originals. Quorum MVS, which ships
+      no converter, runs ACMM's (`converter_source: ACMM`), so it reads the
+      same re-encoded images and the same pair.txt as ACMM.
     converter: own
-    neighbours: 20               # the value every shipped converter computes
+    # The pair.txt LIST-LENGTH CAP every shipped converter writes,
+    # min(20, N-1), and CUMVS's --max-neighbors default. It is not the number
+    # of source views a method uses: the binaries drop entries scored <= 0,
+    # so realised counts are scene-dependent (scene means of roughly 9.7 to
+    # 18.7 source views per reference in the 2026-10 converter audit).
+    neighbours: 20
     parameters: shipped
-    debug_output: off            # planned; see global_deviations
-  norm10:
-    description: >-
-      One shared converter for every method, emitting 10 source views per
-      reference (the setting the APD-MVS and DVP-MVS papers state) instead of
-      the shipped 20; shipped parameters otherwise. Padding, if a scene needs
-      it, is applied to every method or to none (R-EXP-09). The author->norm10
-      delta is a reported result; it confounds the converter effect
-      (param-survey § C) with the view-count effect, which the profiled tier
-      separates for ACMM and APD-MVS. Decision D18 / R-EXP-08, R-EXP-10.
-    converter: shared            # colmap2mvsnet_acm_perf
-    neighbours: 10
-    parameters: shipped
-    debug_output: off            # planned; see global_deviations
+    debug_output: off            # in force (R-EXP-11); see global_deviations
 
 # --------------------------------------------------------------------------
 # Deviations that apply to every method
@@ -275,23 +278,7 @@ global_deviations:
   - class: normalization
     status: active
     description: >-
-      In the `norm10` configuration one shared converter,
-      `colmap2mvsnet_acm_perf`, replaces the shipped converter of every method
-      and emits 10 source views instead of the shipped 20. View selection is
-      byte-identical in all five shipped variants, so the substitution changes
-      no neighbour ranking; it equalises the image bytes and intrinsics that
-      variants D/E (APD-MVS, DVP-MVS, DPE-MVS) otherwise pad, re-encode and
-      rescale. Applies to `norm10` only; `author` runs each fork's own
-      converter (R-EXP-06). Padding under `norm10` is all-or-none per scene
-      (R-EXP-09).
-    affects: quality,timing
-    reversible: configuration author
-    evidence: param-survey.md § C; decisions D02, D18
-
-  - class: normalization
-    status: active
-    description: >-
-      Debug artefact output disabled in every configuration behind a single
+      Debug artefact output disabled behind a single
       `--no-debug-output` flag, with the upstream behaviour left as the
       binary's default. Upstream ships debug output ON in seven of the ten
       campaign methods: DPE-MVS's DEBUG_COMPLEX (a full-resolution D2H copy
@@ -391,14 +378,6 @@ methods:
       - Two image passes per image (1 photometric + 1 geometric) - the shortest schedule in the set.
     harness_deviations:
       - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
         description: >-
           R-EXP-11 (debug artefact output off) needs no action for this method:
           it writes no debug artefacts. The harness must NOT pass
@@ -433,14 +412,6 @@ methods:
         bilateral upsamplings per image, at max_image_size 3200 and stopping
         bound 1000.
     harness_deviations:
-      - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
       - class: normalization
         description: >-
           R-EXP-11 (debug artefact output off) needs no action for this method:
@@ -481,16 +452,8 @@ methods:
         is inside the timed region and is upstream default behaviour.
     harness_deviations:
       - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
         description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -534,16 +497,8 @@ methods:
         the architecture defect, left disabled.
     harness_deviations:
       - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
         description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -571,9 +526,12 @@ methods:
     known_limitations:
       - >-
         Hard requirement, enforced: CheckImages() aborts unless every image in
-        the scene has identical width and height (main.cpp:50-78). Under
-        `author` the fork's own converter pads; under `norm10` the campaign
-        prefers scenes needing no padding, else pads every method (R-EXP-09).
+        the scene has identical width and height (main.cpp:50-78). The fork's
+        own converter zero-pads every image to the scene maximum, so on a
+        mixed-size scene this method's input pixels differ from those of the
+        methods whose converters do not pad. That is the released pipeline,
+        not a harness deviation, and it is disclosed wherever such a scene is
+        reported.
       - >-
         Round-based schedule with no top-level scale loop: round_num x 4 image
         passes per image (16 at 6048 px). No joint bilateral upsampling.
@@ -601,29 +559,7 @@ methods:
     harness_deviations:
       - class: normalization
         description: >-
-          norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's own
-          converter, which pads AND re-encodes AND optionally rescales. author
-          runs the fork's own converter. On a mixed-size scene the shared
-          converter pads too: for every method under `padding: all`, or for
-          this method alone under `padding: required` (D33, campaign-02), which
-          mirrors what the fork's converter does under author.
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: >-
-          Zero-padding of every image to the scene maximum, required by
-          CheckImages(). Applied to this method only, so its input pixels
-          differ from the non-padding methods' - a disclosed asymmetry, not an
-          equalisation.
-        reversible: flag --padding
-        affects: quality,timing
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
-        description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -761,12 +697,11 @@ methods:
         use_APD is on. Peak scratch, not final scratch, is the quantity to
         sample for this fork.
       - >-
-        `norm10` asymmetry, which the results chapter must state wherever a
-        norm10 number for this method appears: WeakVisFilter loops over every
+        Fusion ignores the view selection: WeakVisFilter loops over every
         image of the scene (`src_index < num_images` at APD.cpp:982, with
         num_images = cameras.size() at APD.cpp:971) and never reads pair.txt,
-        so `--neighbours=10` changes this method's PatchMatch cost but NOT its
-        fusion cost, whereas for every other method it changes both. The same
+        so the neighbour list bounds this method's PatchMatch cost but not its
+        fusion cost, whereas for every other method it bounds both. The same
         loop makes fusion O(N^2) in scene image count, mitigated only by a
         thread pool (APD.cpp:1039-1048) - the only multithreaded fusion in the
         campaign (F-038).
@@ -814,9 +749,8 @@ methods:
         Hard requirement, enforced: CheckImages() (main.cpp:104-126) returns
         false unless every image in the scene has identical width and height,
         and main exits EXIT_FAILURE with "Images may error, check it!". The same
-        constraint as APD-MVS and DPE-MVS (F-007); under `author` the fork's own
-        converter pads, under `norm10` the campaign prefers scenes needing no
-        padding, else pads every method (R-EXP-09).
+        constraint as APD-MVS and DPE-MVS (F-007); the fork's own converter
+        zero-pads every image to the scene maximum.
       - >-
         `dense_folder` is a NAMED required option (`-d`, main.cpp:10), not
         argv[1] as in APD-MVS, and every switch is a `value<bool>` that needs an
@@ -905,16 +839,8 @@ methods:
         point3D index fix is latent-UB only and changes no output.
     harness_deviations:
       - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
         description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -961,8 +887,7 @@ methods:
       - >-
         Optional second argument selects RunFusion_Sky_Strict, which needs
         external sky-segmentation masks at <dense>/masks/%08d.jpg from an
-        unspecified model. The harness never passes it; sky filtering is off in
-        both configurations.
+        unspecified model. The harness never passes it; sky filtering is off.
       - >-
         The confidence.dmb filename-casing repair (HPM.cpp:885) is the one fork
         deviation that changes the numbers a Linux build produces: without it
@@ -975,16 +900,8 @@ methods:
         Median-filter kernels are defined but never launched.
     harness_deviations:
       - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
         description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -1061,14 +978,6 @@ methods:
         target is created with add_executable, but the fork's CMakeLists must
         not be edited back onto the FindCUDA path.
     harness_deviations:
-      - class: normalization
-        description: "norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's converter; author runs the fork's own."
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
       - class: interface
         description: >-
           The harness supplies the config file location as the second argument
@@ -1079,7 +988,7 @@ methods:
         affects: none
       - class: normalization
         description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -1107,9 +1016,10 @@ methods:
     known_limitations:
       - >-
         Hard requirement, enforced: CheckImages() aborts unless every image has
-        identical width and height. Under `author` the fork's own converter
-        pads; under `norm10` the campaign prefers scenes needing no padding,
-        else pads every method (R-EXP-09).
+        identical width and height. The fork's own converter zero-pads every
+        image to the scene maximum, so on a mixed-size scene this method's
+        input pixels differ from those of the methods whose converters do not
+        pad. That is the released pipeline, not a harness deviation.
       - >-
         show_medium_result defaults to TRUE (main.h:110) - unlike APD-MVS,
         where it is false. DPE therefore writes depth_N.jpg, normal_N.jpg and
@@ -1146,27 +1056,7 @@ methods:
     harness_deviations:
       - class: normalization
         description: >-
-          norm10 only: shared colmap2mvsnet_acm_perf instead of the fork's own
-          converter, which pads AND re-encodes AND optionally rescales. author
-          runs the fork's own converter. On a mixed-size scene the shared
-          converter pads too: for every method under `padding: all`, or for
-          this method alone under `padding: required` (D33, campaign-02), which
-          mirrors what the fork's converter does under author.
-        reversible: configuration author
-        affects: quality
-      - class: normalization
-        description: >-
-          Zero-padding of every image to the scene maximum, required by
-          CheckImages().
-        reversible: flag --padding
-        affects: quality,timing
-      - class: normalization
-        description: "norm10: converter emits 10 source views instead of the shipped 20."
-        reversible: flag --neighbours=20
-        affects: timing,memory,quality
-      - class: normalization
-        description: >-
-          Debug artefact output disabled in both configurations by passing
+          Debug artefact output disabled by passing
           --no-debug-output (R-EXP-11). The fork's own default is the upstream
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
@@ -1413,9 +1303,8 @@ methods:
         selection (track-id intersection, 75th-percentile triangulation angle
         >= 1 degree, top 20) and writes input_images.json, global_poses.json,
         view_id_sets.json and point_cloud_sparse.ply. Images are not copied;
-        decode and rescale happen inside the main binary. The `norm10`
-        neighbour count therefore reaches CUMVS through --max-neighbors, not
-        through the shared converter.
+        decode and rescale happen inside the main binary. Its neighbour cap is
+        --max-neighbors (default 20, passed unchanged).
       - >-
         Comparability: --max-image-size defaults to 3200 and --max-neighbors to
         20. These are the two knobs that must be aligned with the other
@@ -1452,19 +1341,14 @@ methods:
     harness_deviations:
       - class: interface
         description: >-
-          Preprocessing is app_initialize_ETH3D rather than the shared
+          Preprocessing is app_initialize_ETH3D rather than a colmap2mvsnet
           converter, because CUMVS consumes a different input format entirely.
           Both do view selection and both are excluded from the measured
           region, which is comparable - but it must be stated, not assumed.
+          Unlike the converters it copies no image, so CUMVS decodes the
+          original ETH3D JPEGs rather than a re-encoded copy.
         reversible: no
         affects: none
-      - class: normalization
-        description: >-
-          "norm10: --max-neighbors=10 passed to app_initialize_ETH3D (the
-          shipped value is 20), the CUMVS-side equivalent of the shared
-          converter's neighbour count."
-        reversible: flag --max-neighbors=20
-        affects: timing,memory,quality
       - class: normalization
         description: >-
           R-EXP-11 (debug artefact output off) needs no action for this method:
@@ -1534,7 +1418,9 @@ methods:
                  "--with-colour",
                  "--output", "{dataset_dir}/quorum-mvs_model.ply"]
     converter: null
-    converter_source: shared
+    # Ships no converter: ACMM's shipped colmap2mvsnet_acm.py prepares its
+    # input (see the interface deviation below; author, 2026-10-18).
+    converter_source: ACMM
     output_ply: quorum-mvs_model.ply
     requires_equal_image_sizes: false
     fork_sha: null
@@ -1604,7 +1490,7 @@ methods:
     harness_deviations:
       - class: normalization
         description: >-
-          `--with-colour` is passed in every configuration. The five published
+          `--with-colour` is passed. The five published
           methods measured alongside it write red/green/blue as part of fusion,
           so their clouds carry colour and theirs is the cost of producing it;
           this method's fusion emits geometry only and reads colour back on the
@@ -1620,34 +1506,33 @@ methods:
         reversible: flag omit --with-colour
       - class: interface
         description: >-
-          IT SHIPS NO CONVERTER. The shared colmap2mvsnet_acm_perf prepares its
-          input in BOTH configurations, `author` included, which no other
-          method's `author` does - every other method runs its own converter
-          there and only `norm10` substitutes the shared one. Its `author`
-          input is therefore byte-comparable with the ACM-lineage methods'
-          (whose shipped converters are view-selection-identical to the shared
-          one) but NOT with APD-MVS's or DPE-MVS's, whose own converters pad,
-          re-encode and optionally rescale. Declared as
-          `converter_source: shared`.
+          IT SHIPS NO CONVERTER. ACMM's shipped converter,
+          benchmark/methods/ACMM/colmap2mvsnet_acm.py (/sota/ACMM/ in the
+          image), prepares its input, unchanged and with the same arguments
+          ACMM's own preprocessing gets (`converter_source: ACMM`, author's
+          decision 2026-10-18). It therefore reads the same pair.txt and the
+          same re-encoded images as ACMM: on ETH3D that converter re-encodes
+          every `*.JPG` (its `endswith(".jpg")` copy test is case-sensitive,
+          colmap2mvsnet_acm.py:447), as every shipped converter of the
+          baselines does. Its reader accepts the ACM cam-file variant
+          (quorum-mvs docs/03-io-contract.md:53). Until 2026-10-18 the
+          harness's own colmap2mvsnet_acm_perf prepared it instead; that
+          converter byte-copied the JPEGs and scored views differently
+          (unique rather than duplicate track counting), so the quorum-v1 and
+          quorum-v2 records were made from original pixels and a different
+          view selection than any baseline's, and are not input-comparable
+          with campaign-01/02. The run record names the file that ran
+          (`converter.kind: borrowed`, `borrowed_from: ACMM`, path, sha256).
         reversible: no
-        affects: quality
+        affects: quality,timing
       - class: normalization
         description: >-
-          --num-source-views 20 in every configuration, against a shipped
-          default of 10. 20 is what every other method's own converter emits
-          under `author`, so this equalises the view budget with the baselines
-          it is compared against; the value is a run-time flag, not a rebuild.
+          --num-source-views 20, against a shipped default of 10. 20 is the
+          pair.txt list-length cap the baselines' converters write
+          (min(20, N-1)), so this lets the method read the whole list its
+          converter wrote, as the baselines do; the value is a run-time flag,
+          not a rebuild.
         reversible: flag --num-source-views 10
-        affects: timing,memory,quality
-      - class: normalization
-        description: >-
-          "norm10: the shared converter emits 10 source views instead of 20.
-          Because the same converter also prepares this method's `author`
-          input, its author->norm10 delta is a PURE view-count effect - the
-          converter effect that confounds every other method's delta
-          (param-survey § C) is absent here, which makes it the reference
-          against which the others' confounding can be read."
-        reversible: flag --neighbours=20
         affects: timing,memory,quality
       - class: interface
         description: >-

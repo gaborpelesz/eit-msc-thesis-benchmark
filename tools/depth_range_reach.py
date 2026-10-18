@@ -10,7 +10,7 @@ were never the ones either matcher used.
 Both methods compute the range identically -- 0.75 x the 1st percentile and
 1.25 x the 99th of the sparse points' camera-frame Z (CUMVS
 `cuda_multi_view_stereo.cpp:47-50, 552-553`; converter
-`colmap2mvsnet_acm_perf.py:509`). They differ in two places that this measures:
+`colmap2mvsnet_acm_perf.py@024a30a:509`). They differ in two places that this measures:
 CUMVS percentiles over every sparse point with Z > 0 and applies no further
 widening; the converter percentiles over only the tracks that image observes,
 and Quorum then widens by 0.6 / 1.2.
@@ -20,6 +20,13 @@ hypotheses (`.cu:804`) and init and refinement sample only inside it -- so
 ground truth outside the range is ground truth the matcher cannot reach at any
 cost. This reports that fraction per reference view, for both methods, over the
 pixels where the scan actually gives a depth.
+
+The converter cited is the harness's former shared converter, removed on
+2026-10-18 and cited at its last commit, 024a30a. Quorum MVS is now prepared by
+ACMM's shipped converter instead, which applies the same 0.75 / 1.25 percentile
+rule (`benchmark/methods/ACMM/colmap2mvsnet_acm.py:377-378`; which points it
+percentiles over was not re-checked). This tool reads whatever cam files
+`--prepared` holds, so it runs on either converter's output.
 
 Views are joined by image NAME. The two pipelines number images in opposite
 directions (see `select_views.py`), and an index means nothing across them.

@@ -46,33 +46,16 @@ def test_author_configuration_uses_the_forks_own_converter(write_spec, spec_dict
     ]
 
 
-def test_norm10_uses_the_shared_converter_with_the_neighbour_count(
-    write_spec, spec_dict, manifest
-):
-    spec = _spec(
-        write_spec,
-        spec_dict,
-        manifest,
-        methods=["ACMM"],
-        configurations=["norm10"],
-        padding="all",
-    )
-    run = sp.expand(spec)[0]
-    argv = rn.preprocess_argv(spec, sp.method_entry(manifest, "ACMM"), run)
-    assert argv[0].endswith("colmap2mvsnet_acm_perf")
-    assert "--neighbours" in argv and "10" in argv
-    assert "--padding" in argv
-
-
 def test_cumvs_preprocessing_is_its_own_initialiser(write_spec, spec_dict, manifest):
-    spec = _spec(write_spec, spec_dict, manifest, methods=["CUMVS"], configurations=["norm10"])
+    spec = _spec(write_spec, spec_dict, manifest, methods=["CUMVS"], configurations=["author"])
     run = sp.expand(spec)[0]
     entry = sp.method_entry(manifest, "CUMVS")
     argv = rn.preprocess_argv(spec, entry, run)
-    assert argv[0] == "/sota/cuda-multi-view-stereo/build/samples/app_initialize_ETH3D"
-    assert argv[1] == "/data"
-    assert "--output-directory=/work/prepared" in argv
-    assert "--max-neighbors=10" in argv
+    assert argv == [
+        "/sota/cuda-multi-view-stereo/build/samples/app_initialize_ETH3D",
+        "/data",
+        "--output-directory=/work/prepared",
+    ]
     method_argv = rn.resolve_invocation(spec, entry, run)
     assert method_argv[-1] == "--output-directory=/work/prepared/CUMVS"
 
@@ -93,29 +76,35 @@ def test_the_repeat_index_reaches_the_invocation_template(write_spec, spec_dict,
     assert seeds == {"1", "2"}
 
 
-def test_converter_source_shared_uses_the_shared_converter_under_author(
-    write_spec, spec_dict, manifest
-):
-    """A method that ships no converter has nothing for `author` to run, so the
-    shared one prepares its input in both configurations -- the asymmetry the
-    entry has to declare as a harness deviation."""
-    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMM"], configurations=["author"])
+def test_a_borrowed_converter_is_the_lenders_shipped_script(write_spec, spec_dict, manifest):
+    """A method that ships no converter runs the one `converter_source` names,
+    unchanged and from the lender's directory in the image, with exactly the
+    arguments the lender's own `author` preprocessing gets."""
+    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMH"], configurations=["author"])
     run = sp.expand(spec)[0]
-    entry = dict(sp.method_entry(manifest, "ACMM"), converter=None, converter_source="shared")
-    argv = rn.preprocess_argv(spec, entry, run)
-    assert argv[0].endswith("colmap2mvsnet_acm_perf")
-    assert "--neighbours" not in argv
-    assert argv[-4:] == ["--dense_folder", "/data", "--save_folder", "/work/prepared"]
+    borrower = dict(sp.method_entry(manifest, "ACMH"), converter=None, converter_source="ACMM")
+    argv = rn.preprocess_argv(spec, borrower, run)
+    lender = rn.preprocess_argv(spec, sp.method_entry(manifest, "ACMM"), run)
+    assert argv == lender
+    assert argv[:2] == ["/sota/.venv/bin/python", "/sota/ACMM/colmap2mvsnet_acm.py"]
 
 
-def test_converter_source_shared_still_takes_the_normalized_neighbour_count(
+def test_a_borrowed_converter_needs_the_manifest_and_a_real_lender(
     write_spec, spec_dict, manifest
 ):
-    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMM"], configurations=["norm10"])
+    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMH"])
     run = sp.expand(spec)[0]
-    entry = dict(sp.method_entry(manifest, "ACMM"), converter=None, converter_source="shared")
-    argv = rn.preprocess_argv(spec, entry, run)
-    assert argv[-2:] == ["--neighbours", "10"]
+    unknown = dict(sp.method_entry(manifest, "ACMH"), converter=None, converter_source="nope")
+    with pytest.raises(rn.RunnerError, match="names no method"):
+        rn.preprocess_argv(spec, unknown, run)
+    # CUMVS ships no converter script, so it has nothing to lend.
+    no_script = dict(sp.method_entry(manifest, "ACMH"), converter=None, converter_source="CUMVS")
+    with pytest.raises(rn.RunnerError, match="ships no converter"):
+        rn.preprocess_argv(spec, no_script, run)
+    spec.manifest = None
+    borrower = dict(sp.method_entry(manifest, "ACMH"), converter=None, converter_source="ACMM")
+    with pytest.raises(rn.RunnerError, match="without the manifest"):
+        rn.preprocess_argv(spec, borrower, run)
 
 
 def test_mp_mvs_gets_its_config_file_argument(write_spec, spec_dict, manifest):
@@ -332,27 +321,6 @@ def test_run_key_round_trips_through_the_visualize_parser(write_spec, spec_dict,
         assert cli._run_from_key(run.key) == run
     with pytest.raises(sp.SpecError):
         cli._run_from_key("ACMM__kicker__3200__author__r1")
-
-
-def test_padding_required_pads_only_the_methods_that_require_equal_sizes(
-    write_spec, spec_dict, manifest
-):
-    spec = _spec(
-        write_spec,
-        dict(spec_dict),
-        manifest,
-        methods=["ACMM", "APD-MVS", "DPE-MVS"],
-        configurations=["author", "norm10"],
-        padding="required",
-    )
-    for run in sp.expand(spec):
-        entry = sp.method_entry(manifest, run.method)
-        argv = rn.preprocess_argv(spec, entry, run)
-        padded = "--padding" in argv
-        if run.configuration == "author":
-            assert not padded  # the fork's own converter, which pads by itself
-        else:
-            assert padded == bool(entry.get("requires_equal_image_sizes")), run.key
 
 
 def test_width_params_fill_a_placeholder_by_run_width_and_refuse_a_missing_width(

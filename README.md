@@ -15,7 +15,9 @@ docker run --rm --gpus all -it sota-mvs:latest
 ## Evaluation (v0, superseded by `bench`)
 
 The original harness (SQLite, wall time + F1). Kept for reference; campaigns
-are run with `bench` below.
+are run with `bench` below. It no longer runs: `Method.prepare()`, used by
+every method but CUMVS, invokes the `colmap2mvsnet_acm_perf` console script,
+which was removed with the shared converter on 2026-10-18.
 
 ```bash
 eval-cli --datasets courtyard --methods ACMH --width 1300 2>&1 | tee evaluation.log
@@ -28,8 +30,11 @@ provenance, upstream URL and fork point, the executable and invocation, the
 output PLY, the mapping from the method's own pass names to the canonical
 vocabulary, its known limitations, and the deviations that live in the harness
 rather than in a fork. `global_deviations:` records what applies to every
-method (Docker toolchain, CUDA architecture target, shared converter, planned
-debug-output flag and phase timer). `DEVIATIONS.md`, `deviations.json` and
+method (Docker toolchain, CUDA architecture target, debug-output flag and
+phase timer). There is one configuration, `author`: every method prepares its
+input with the converter its fork ships, and a method that ships none names the
+method whose converter it borrows with `converter_source:` (Quorum MVS borrows
+ACMM's). `DEVIATIONS.md`, `deviations.json` and
 `deviations.tex` are generated from it and must never be hand-edited.
 
 `deviations verify` is the gate in front of every benchmark run. **A

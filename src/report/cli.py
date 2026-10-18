@@ -3,6 +3,8 @@
     uv run python -m report render CAMPAIGN_DIR [CAMPAIGN_DIR ...]
                                   [--out DIR] [--manifest PATH] [--no-figures]
     uv run python -m report summary CAMPAIGN_DIR
+    uv run python -m report coverage CAMPAIGN_DIR [CAMPAIGN_DIR ...]
+                                    [--out DIR] [--manifest PATH]
 
 `render` writes, per campaign, into `thesis/generated/`:
 
@@ -16,6 +18,11 @@
     figures/results-<campaign>-wall-f1.tex        wall time vs F1 (pgfplots)
 
 The figures exist as pgfplots only; they have no Typst counterpart yet.
+
+`coverage` writes one table across all the campaigns given, Typst only:
+
+    results-phase-coverage.typ / .table.json   which canonical phases each
+                                               method's timer emitted
 
 `summary` prints the same aggregates as text, for checking a campaign without
 touching the manuscript tree.
@@ -35,6 +42,7 @@ from pathlib import Path
 from deviations import manifest as mf
 from deviations import typst
 
+from . import coverage as cv
 from . import figures as fg
 from . import load as ld
 from . import tables as tb
@@ -108,6 +116,17 @@ def cmd_render(args):
     return 0
 
 
+def cmd_coverage(args):
+    manifest = mf.load(args.manifest)
+    out_dir = Path(args.out) if args.out else default_out_dir(args.manifest)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    campaigns = [ld.Campaign(directory, manifest) for directory in args.campaign_dir]
+    for path, text in cv.artefacts(campaigns, manifest, out_dir):
+        path.write_text(text)
+        print(f"wrote {path}")
+    return 0
+
+
 def cmd_summary(args):
     manifest = mf.load(args.manifest)
     campaign = ld.Campaign(args.campaign_dir, manifest)
@@ -174,10 +193,21 @@ def main(argv=None):
     )
     summary_parser.add_argument("campaign_dir")
 
+    coverage_parser = subparsers.add_parser(
+        "coverage",
+        help="write the phase-coverage table (Typst) across campaigns into thesis/generated/",
+    )
+    coverage_parser.add_argument("campaign_dir", nargs="+")
+    coverage_parser.add_argument(
+        "--out", help=f"output directory (default: {THESIS_GENERATED}/)"
+    )
+
     args = parser.parse_args(argv)
     try:
         if args.command == "render":
             return cmd_render(args)
+        if args.command == "coverage":
+            return cmd_coverage(args)
         return cmd_summary(args)
     except ld.ReportError as exc:
         print(f"report: {exc}", file=sys.stderr)

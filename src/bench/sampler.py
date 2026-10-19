@@ -117,7 +117,7 @@ class Sampler(threading.Thread):
         self.tree_refresh_s = tree_refresh_s
         self.collect_uss = collect_uss
         self.root_pid = None
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._rows = {name: [] for name in COLUMNS}
         self.missed_ticks = 0
         self.late_samples = 0
@@ -144,7 +144,7 @@ class Sampler(threading.Thread):
         self._cgroup = Path(path) if path else None
 
     def stop(self):
-        self._stop.set()
+        self._stop_event.set()
 
     def _nvml_init(self):
         if pynvml is None:
@@ -294,7 +294,7 @@ class Sampler(threading.Thread):
         self._t0 = time.monotonic_ns()
         previous_ns = None
         next_tick = time.monotonic()
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             now_ns = time.monotonic_ns()
             procs = self._tree(now_ns / 1e9)
             pids = {p.pid for p in procs}
@@ -328,7 +328,7 @@ class Sampler(threading.Thread):
                 skipped = int(-delay / self.interval_s) + 1
                 next_tick += skipped * self.interval_s
                 delay = next_tick - time.monotonic()
-            self._stop.wait(max(0.0, delay))
+            self._stop_event.wait(max(0.0, delay))
 
         if self._nvml is not None:
             try:

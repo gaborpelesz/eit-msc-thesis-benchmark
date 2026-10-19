@@ -1,0 +1,34 @@
+# Verification pair, arm 2 of 2: phase timer OFF (MVS_BENCH_PHASES unset; the
+# same binary, so this measures the run-time cost of the env-gated branches).
+# Pair: verify-timer-on.
+
+version: 1
+campaign: verify-timer-off
+image: mvs-bench:sm120-q3
+
+methods: [ACMM, APD-MVS]
+repeats: 5
+order_seed: 20261019        # shared by both arms of the pair, so run_pair.sh pairs like with like
+widths: [1600]
+gpu_index: 0
+phase_timer: false
+debug_output: "off"
+method_env: {}
+
+scenes: [delivery_area]
+configurations: [author]
+timeout_seconds: 21600        # R-EXP-04, D12
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

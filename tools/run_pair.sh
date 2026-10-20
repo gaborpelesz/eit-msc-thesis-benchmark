@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-keys() { uv run bench plan "$1" | awk '$1 ~ /^[0-9]+$/ {print $2}'; }
+keys() { uv run bench plan "$1" | awk '$1 ~ /^[0-9]+$/ && NF == 2 {print $2}'; }
 
 mapfile -t A < <(keys "$1")
 mapfile -t B < <(keys "$2")

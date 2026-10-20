@@ -1,7 +1,7 @@
 # Verification pair, arm 1 of 2: debug artefacts as shipped (R-EXP-11 NOT in
 # force) for the seven methods that take --no-debug-output. CLAUDE.md: a
 # normalization with a measured counterpart is reported as a pair. Run on
-# card 1, alternating with verify-debug-off. HPM-MVS++ is at 3097e82 here, where
+# card 0 after the timer and sync pairs (D26: one card), alternating with verify-debug-off. HPM-MVS++ is at 3097e82 here, where
 # the flag also gates its debug writes (F-085); the campaigns ran 1ad8aa7.
 
 version: 1

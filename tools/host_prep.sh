@@ -16,7 +16,7 @@
 #   sudo tools/host_prep.sh gpu <MHz> [<mem MHz>]
 #                                             persistence mode + locked SM clock; the
 #                                             memory clock only if <mem MHz> is given
-#   sudo tools/host_prep.sh cpu               governor + EPP `performance`, boost off
+#   sudo tools/host_prep.sh cpu               governor + EPP `performance`, boost on
 #   sudo tools/host_prep.sh cpu-restore       put the saved CPU values back, keep the
 #                                             saved state (for paired arms, run_pair.sh)
 #   sudo tools/host_prep.sh headless          stop the desktop  <- from a TTY or ssh
@@ -142,7 +142,7 @@ gpu)
 
 cpu)
   # R-ENV-08 (author decision, 2026-10-23): governor and EPP `performance`,
-  # boost off, on every CPU. The values this replaces are saved first, once:
+  # boost on (revised after the pilot, C-RES-524), on every CPU. The values this replaces are saved first, once:
   # running `cpu` twice must not save its own settings as the ones to restore.
   need_root cpu
   state_dir_ready
@@ -170,10 +170,10 @@ cpu)
     [ ! -e "$policy/energy_performance_preference" ] ||
       write_sys "$policy/energy_performance_preference" performance || failed=1
   done
-  [ ! -e "$cpufreq/boost" ] || write_sys "$cpufreq/boost" 0 || failed=1
+  [ ! -e "$cpufreq/boost" ] || write_sys "$cpufreq/boost" 1 || failed=1
   for policy in "$cpufreq"/policy*; do
-    [ ! -e "$policy/boost" ] || [ "$(cat "$policy/boost")" = 0 ] ||
-      write_sys "$policy/boost" 0 || failed=1
+    [ ! -e "$policy/boost" ] || [ "$(cat "$policy/boost")" = 1 ] ||
+      write_sys "$policy/boost" 1 || failed=1
   done
   echo "governor: $(cpu_summary scaling_governor | paste -sd';')"
   echo "EPP:      $(cpu_summary energy_performance_preference | paste -sd';')"
@@ -257,7 +257,7 @@ status)
   echo "  processes holding a context on it:"
   nvidia-smi -i "$gpu" --query-compute-apps=pid,process_name --format=csv,noheader | sed 's/^/    compute  /'
   nvidia-smi -i "$gpu" | awk '$6 == "G" {print "    graphics " $5 ", " $7}'
-  echo "== CPU (R-ENV-08 wants performance / performance / 0)"
+  echo "== CPU (R-ENV-08 wants performance / performance / 1)"
   echo "  driver   $(read_or_na /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver) ($(read_or_na /sys/devices/system/cpu/amd_pstate/status))"
   cpu_summary scaling_governor | sed 's/^/  governor /'
   cpu_summary energy_performance_preference | sed 's/^/  EPP      /'

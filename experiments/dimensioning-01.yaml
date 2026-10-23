@@ -1,0 +1,59 @@
+# Dimensioning run (Kalibera & Jones, ISMM 2013, steps 2-3; vault
+# benchmarking/measurements/2026-10-24-dimensioning/README.md). One cell,
+# pipes at 1600 px, 20 consecutive repeats of each of the ten measured methods,
+# shuffled together. From these: are repeats independent and identically
+# distributed (run-sequence, lag and autocorrelation), how large is each
+# method's run-to-run SD of wall time and F1, and how many repeats does a
+# campaign cell need for a given confidence-interval half-width.
+#
+# Host setup (D36 and host-controls.md, author 2026-10-23): SM clock locked at
+# 2317 MHz (`sudo tools/host_prep.sh gpu 2317`); governor and EPP
+# `performance`, boost ON (`sudo tools/host_prep.sh cpu`); method on the
+# V-cache CCD, harness on the other; sync + 5 s settle before every run.
+# Provenance: ACMH..DPE-MVS published-reference; CUMVS third-party-optimization
+# (Fixstars), never the author's. Quorum MVS is not part of this run.
+
+version: 1
+campaign: dimensioning-01
+image: mvs-bench:sm120-q3
+
+methods: [ACMH, ACMM, ACMP, ACMMP, MP-MVS, HPM-MVS, HPM-MVS_plusplus, APD-MVS, DPE-MVS, CUMVS]
+repeats: 20
+order_seed: 20261024        # one shuffle over all 200 runs, so methods interleave and drift spreads evenly
+widths: [1600]
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+method_env_by_method:
+  CUMVS:
+    MVS_BENCH_SYNC: "1"     # as in every campaign-01/02 CUMVS run (R-TIM-08)
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false
+require_quiet_gpu: false    # gnome-shell holds a context on the card; recorded, not refused
+
+scenes: [pipes]
+configurations: [author]
+timeout_seconds: 21600        # R-EXP-04, D12
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "1"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

@@ -22,7 +22,7 @@ LAST_RUN_MARKER = "last_run.json"
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 
 # What `host_prep.sh cpu` sets and R-ENV-08 requires when a spec turns it on.
-REQUIRED_CPUFREQ = {"cpu_governor": "performance", "cpu_epp": "performance", "cpu_boost": "0"}
+REQUIRED_CPUFREQ = {"cpu_governor": "performance", "cpu_epp": "performance", "cpu_boost": "1"}
 
 
 class CpuListError(ValueError):

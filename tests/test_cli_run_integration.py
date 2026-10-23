@@ -34,8 +34,8 @@ HOST_STATE = {
     "amd_pstate_status": "active",
     "cpu_governor": "performance",
     "cpu_epp": "performance",
-    "cpu_boost": "0",
-    "cpu_boost_global": "0",
+    "cpu_boost": "1",
+    "cpu_boost_global": "1",
     "x3d_vcache_mode": "frequency",
     "gpu_power_limit_w": 250.0,
     "gpu_power_default_limit_w": 250.0,
@@ -222,17 +222,17 @@ def test_a_controlled_campaign_pins_the_harness_and_binds_the_cpusets(controlled
     assert record["fingerprint"]["cpuset_method"] == "0-7,16-23"
     assert record["fingerprint"]["cpuset_harness"] == "8-15,24-31"
     bound = json.loads((campaign.campaign_dir / "fingerprint.json").read_text())
-    assert bound["cpu_boost"] == "0"
+    assert bound["cpu_boost"] == "1"
 
 
 def test_the_cpufreq_gate_refuses_an_unprepared_host(controlled, campaign, monkeypatch, capsys):
     path, _ = controlled
     monkeypatch.setattr(
-        cli.fp, "host_state", lambda gpu_index=0: dict(HOST_STATE, cpu_governor="powersave", cpu_boost="1")
+        cli.fp, "host_state", lambda gpu_index=0: dict(HOST_STATE, cpu_governor="powersave", cpu_boost="0")
     )
     assert _run(path) == 1
     err = capsys.readouterr().err
-    assert "cpu_governor is 'powersave'" in err and "cpu_boost is '1'" in err
+    assert "cpu_governor is 'powersave'" in err and "cpu_boost is '0'" in err
     assert not campaign.campaign_dir.exists()
 
 
@@ -252,7 +252,7 @@ def test_a_host_that_changes_mid_campaign_stops_it(campaign, monkeypatch, capsys
     def drifting(gpu_index=0):
         calls.append(1)
         # The campaign-start gate sees the bound state, the per-run one does not.
-        return dict(HOST_STATE, cpu_boost="1" if len(calls) > 1 else "0")
+        return dict(HOST_STATE, cpu_boost="0" if len(calls) > 1 else "1")
 
     monkeypatch.setattr(cli.fp, "host_state", drifting)
     assert _run(campaign.path) == 1

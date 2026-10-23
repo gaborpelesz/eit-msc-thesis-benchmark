@@ -41,7 +41,7 @@ DEFAULT_CONTAINER_PATHS = {
 # decision as the default: the measured process (and the converter, which is
 # timed as part of the method's pipeline) on the V-cache CCD, the harness and
 # the unmeasured containers on the other one; governor and EPP `performance`,
-# boost off; a sync and a 5 s idle before every measured process.
+# boost on (author, 2026-10-23, after the pilot, C-RES-524); a sync and a 5 s idle before every measured process.
 DEFAULT_HOST_CONTROLS = {
     "method_cpus": "0-7,16-23",
     "harness_cpus": "8-15,24-31",

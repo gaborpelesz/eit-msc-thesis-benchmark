@@ -50,7 +50,7 @@ def _sysfs(root, governors, epps=None, boosts=None, global_boost="0", online=Non
 
 @pytest.fixture
 def sysfs(tmp_path):
-    return _sysfs(tmp_path / "cpu", ["performance"] * 32, ["performance"] * 32, ["0"] * 32)
+    return _sysfs(tmp_path / "cpu", ["performance"] * 32, ["performance"] * 32, ["1"] * 32, "1")
 
 
 # --- CPU lists ---------------------------------------------------------------
@@ -107,16 +107,16 @@ def test_cpufreq_state_of_a_prepared_host_passes_the_gate(sysfs, tmp_path):
     state = host.cpufreq_state(sysfs, x3d_pattern=str(tmp_path / "x3d" / "*" / "amd_x3d_mode"))
     assert state["cpu_governor"] == "performance"
     assert state["cpu_epp"] == "performance"
-    assert state["cpu_boost"] == "0"
+    assert state["cpu_boost"] == "1"
     assert state["cpu_scaling_driver"] == "amd-pstate-epp"
     assert state["amd_pstate_status"] == "active"
     assert state["x3d_vcache_mode"] == "frequency"
     assert host.check_cpufreq(state) == []
 
 
-def test_todays_host_state_fails_every_part_of_the_gate(tmp_path):
+def test_an_unprepared_host_fails_every_part_of_the_gate(tmp_path):
     root = _sysfs(
-        tmp_path / "cpu", ["powersave"] * 32, ["balance_performance"] * 32, ["1"] * 32, "1"
+        tmp_path / "cpu", ["powersave"] * 32, ["balance_performance"] * 32, ["0"] * 32, "0"
     )
     state = host.cpufreq_state(root, x3d_pattern=str(tmp_path / "none" / "*"))
     assert state["x3d_vcache_mode"] is None

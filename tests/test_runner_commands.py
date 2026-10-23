@@ -340,3 +340,32 @@ def test_width_params_fill_a_placeholder_by_run_width_and_refuse_a_missing_width
     run = next(r for r in sp.expand(spec) if r.width == 1600)
     with pytest.raises(rn.RunnerError, match="no value"):
         rn.resolve_invocation(spec, entry, run)
+
+
+# --- host controls: where each container runs (R-ENV-07) ------------------------
+
+
+def _cpuset(command):
+    return command[command.index("--cpuset-cpus") + 1] if "--cpuset-cpus" in command else None
+
+
+def test_without_host_controls_no_container_is_pinned(write_spec, spec_dict, manifest):
+    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMM"])
+    run = sp.expand(spec)[0]
+    plan = rn.plan_commands(spec, sp.method_entry(manifest, "ACMM"), run)
+    for stage in ("preprocess", "measured", "evaluation"):
+        assert "--cpuset-cpus" not in plan[stage]["docker"], stage
+
+
+def test_the_method_and_its_converter_run_on_the_method_ccd(write_spec, spec_dict, manifest):
+    spec = _spec(write_spec, spec_dict, manifest, methods=["ACMM"], host_controls=True)
+    run = sp.expand(spec)[0]
+    plan = rn.plan_commands(spec, sp.method_entry(manifest, "ACMM"), run)
+    assert _cpuset(plan["measured"]["docker"]) == "0-7,16-23"
+    # Timed and reported as part of the method's pipeline, so the same CPUs.
+    assert _cpuset(plan["preprocess"]["docker"]) == "0-7,16-23"
+    # Not measured: off the method's CCD.
+    assert _cpuset(plan["evaluation"]["docker"]) == "8-15,24-31"
+    # The flag precedes the image, so docker reads it as its own option.
+    measured = plan["measured"]["docker"]
+    assert measured.index("--cpuset-cpus") < measured.index(spec.image)

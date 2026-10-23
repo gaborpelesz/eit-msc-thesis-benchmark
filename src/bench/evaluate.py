@@ -103,10 +103,15 @@ def evaluation_argv(spec, ply_path, scene, width, docker="docker"):
     ply_path = Path(ply_path).absolute()
     scene_dir = spec.scene_dir(scene, width)
     relative_mlp = spec.layout["ground_truth_mlp"].format(scene=scene, width=width)
+    # Not measured, so under the host controls it runs on the harness CPUs and
+    # keeps off the method's CCD (R-ENV-07).
+    harness_cpuset = getattr(spec, "harness_cpuset", None)
+    cpuset = ["--cpuset-cpus", harness_cpuset] if harness_cpuset else []
     return [
         docker,
         "run",
         "--rm",
+        *cpuset,
         "-v",
         f"{ply_path.parent}:/ply:ro",
         "-v",

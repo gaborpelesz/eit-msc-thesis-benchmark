@@ -19,6 +19,8 @@ from pathlib import Path
 
 import psutil
 
+from . import host
+
 try:  # nvidia-ml-py
     import pynvml
 except ImportError:  # the sampler still records host metrics without a GPU
@@ -134,6 +136,7 @@ class Sampler(threading.Thread):
         self._tree_cache = None
         self._tree_refreshed = 0.0
         self._t0 = None
+        self.cpu_affinity = None
 
     def set_root_pid(self, pid):
         """The container's host PID; the measured tree is rooted at it."""
@@ -290,6 +293,9 @@ class Sampler(threading.Thread):
             self._rows[name].append(row.get(name))
 
     def run(self):
+        # Read in the thread itself: affinity is per thread, and this is the
+        # evidence that the harness pinning reached the sampler (R-ENV-07).
+        self.cpu_affinity = host.affinity()
         self._nvml_init()
         self._t0 = time.monotonic_ns()
         previous_ns = None
@@ -428,6 +434,7 @@ class Sampler(threading.Thread):
             "io_attribution": self.io_attribution,
             "io_unavailable_reason": self.io_unavailable_reason,
             "sampler_errors": list(self.errors),
+            "cpu_affinity": self.cpu_affinity,
         }
 
 

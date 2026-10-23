@@ -9,6 +9,13 @@ the harness phase `preprocess.convert`, and one fresh container for the
 measured process itself, so that nothing but the method is inside the measured
 region. Both are removed afterwards.
 
+Under a spec's `host_controls` (R-ENV-07, R-ENV-09) both run on the method CPU
+set -- the converter is timed and reported as part of the method's pipeline,
+so it gets the same CPUs as the method -- while the evaluator and the
+ownership-reclaim container run on the harness set; and the measured process
+is preceded by a `settle` phase (sync, then a fixed idle) that is timed as a
+harness phase and lies outside `wall_time_s`.
+
 Nothing under a campaign directory is ever deleted here. A leftover `.tmp`
 directory and a superseded finished run are renamed aside with a timestamp;
 the only thing this module removes is the scratch working directory it created
@@ -26,6 +33,7 @@ from deviations import manifest as mf
 
 from . import evaluate as ev
 from . import fingerprint as fpr
+from . import host
 from . import phases as ph
 from . import sampler as smp
 
@@ -270,7 +278,9 @@ def scene_mounts(spec, run):
     return mounts
 
 
-def docker_run_argv(spec, run, argv, work_dir, detach, name=None, docker="docker", env=None):
+def docker_run_argv(
+    spec, run, argv, work_dir, detach, name=None, docker="docker", env=None, cpuset=None
+):
     entrypoint = argv[0]
     mounts = scene_mounts(spec, run) + [
         "-v",
@@ -283,6 +293,8 @@ def docker_run_argv(spec, run, argv, work_dir, detach, name=None, docker="docker
     if name:
         command += ["--name", name]
     command += ["--gpus", f"device={spec.gpu_index}"]
+    if cpuset:
+        command += ["--cpuset-cpus", cpuset]
     for key, value in (env or {}).items():
         command += ["-e", f"{key}={value}"]
     command += mounts
@@ -323,7 +335,13 @@ def plan_commands(spec, entry, run, docker="docker"):
         "preprocess": {
             "argv": convert_argv,
             "docker": docker_run_argv(
-                spec, run, convert_argv, work_dir, detach=False, docker=docker
+                spec,
+                run,
+                convert_argv,
+                work_dir,
+                detach=False,
+                docker=docker,
+                cpuset=spec.method_cpuset,
             ),
         },
         "measured": {
@@ -339,6 +357,7 @@ def plan_commands(spec, entry, run, docker="docker"):
                 name=f"bench_{run.key}",
                 docker=docker,
                 env=env,
+                cpuset=spec.method_cpuset,
             ),
         },
         "evaluation": {
@@ -457,6 +476,22 @@ def _container_duration_s(started_at, finished_at):
     return delta if delta >= 0 else None
 
 
+def settle(seconds, sleep=time.sleep):
+    """R-ENV-09: flush dirty pages, then idle; monotonic ns at start, after sync, end.
+
+    The previous run's evaluator, cloud copy and scratch removal leave
+    writeback in flight when the next run starts; `sync` makes it finish here,
+    in a phase of its own, rather than inside the next measured process.
+    """
+    t0 = time.monotonic_ns()
+    os.sync()
+    t1 = time.monotonic_ns()
+    if seconds > 0:
+        sleep(seconds)
+    t2 = time.monotonic_ns()
+    return t0, t1, t2
+
+
 def _sha256_or_none(path):
     try:
         return ev.sha256_file(path)
@@ -472,11 +507,13 @@ def execute(
     docker="docker",
     sample_interval_s=smp.DEFAULT_INTERVAL_S,
     gpu_state_evidence=None,
+    host_evidence=None,
 ):
     """Run one run to completion and return everything the record needs.
 
     Never raises for a failure of the measured process: a failure is a result
-    (R-FAIL-01, R-FAIL-02).
+    (R-FAIL-01, R-FAIL-02). `host_evidence` is what the caller's pre-run gates
+    observed (foreign GPU processes, host state), carried into the record.
     """
     tmp_dir = Path(tmp_dir)
     work_dir = spec.work_dir(run)
@@ -486,7 +523,13 @@ def execute(
         "notes": [],
         "warnings": [],
         "gpu_state_evidence": gpu_state_evidence or {},
+        # R-ENV-03 per run: what the host looked like as this run began.
+        "loadavg_at_run_start": host.loadavg(),
+        "harness_cpu_affinity": host.affinity(),
+        **host.read_previous_run(spec.paths["work_root"]),
+        **(host_evidence or {}),
     }
+    controls = spec.host_controls
     # A scratch directory left by an interrupted attempt would let its point
     # cloud or its .dmb files be mistaken for this run's output, so it is moved
     # out of the way rather than reused or deleted.
@@ -509,7 +552,8 @@ def execute(
     # preprocess.convert (R-TIM-03).
     convert_argv = preprocess_argv(spec, entry, run)
     convert_cmd = docker_run_argv(
-        spec, run, convert_argv, work_dir, detach=False, docker=docker
+        spec, run, convert_argv, work_dir, detach=False, docker=docker,
+        cpuset=spec.method_cpuset,
     )
     convert_t0 = time.monotonic_ns()
     convert = subprocess.run(convert_cmd, capture_output=True, text=True)
@@ -546,15 +590,39 @@ def execute(
         "sha256": _sha256_or_none(neighbour_file) if neighbour_file else None,
     }
 
+    # R-IO-03, optional under the host controls: the converter's output is
+    # what the method reads, so it is warmed like the raw scene.
+    if controls and controls["warm_prepared"]:
+        warm_t0 = time.monotonic_ns()
+        warmed = smp.warm_cache(prepared)
+        result["warm_prepared_bytes"] = warmed
+        _write_harness_phase(
+            harness_phase_file, "preprocess.warm_prepared", warm_t0, time.monotonic_ns(),
+            {"bytes": warmed},
+        )
+
     # The measured process, in a fresh container (R-RUN-05).
     env = method_env(spec, run.method)
     method_argv = resolve_invocation(spec, entry, run)
     cname = f"bench_{run.key}"
     subprocess.run([docker, "rm", "-f", cname], capture_output=True, text=True)
     run_cmd = docker_run_argv(
-        spec, run, method_argv, work_dir, detach=True, name=cname, docker=docker, env=env
+        spec, run, method_argv, work_dir, detach=True, name=cname, docker=docker, env=env,
+        cpuset=spec.method_cpuset,
     )
     result["command"] = run_cmd
+
+    # R-ENV-09: the settle phase, after everything the harness does before the
+    # measured process and before the sampler, so it is in neither wall field.
+    if controls:
+        s0, s1, s2 = settle(controls["settle_seconds"])
+        result["settle_s"] = (s2 - s0) / 1e9
+        result["settle_sync_s"] = (s1 - s0) / 1e9
+        _write_harness_phase(
+            harness_phase_file, "settle", s0, s2,
+            {"sync_s": f"{(s1 - s0) / 1e9:.3f}", "idle_s": controls["settle_seconds"]},
+        )
+    result["loadavg_at_measured_start"] = host.loadavg()
 
     sampler = smp.Sampler(gpu_index=spec.gpu_index, interval_s=sample_interval_s)
     stdout_log = open(tmp_dir / "stdout.log", "wb")
@@ -792,9 +860,10 @@ def reclaim_ownership(spec, work_dir, docker="docker"):
     method runs as. Handing the tree back with a throwaway root container is
     cheaper than running the harness itself with the privileges to remove it.
     """
+    cpuset = ["--cpuset-cpus", spec.harness_cpuset] if spec.harness_cpuset else []
     return subprocess.run(
         [
-            docker, "run", "--rm",
+            docker, "run", "--rm", *cpuset,
             "-v", f"{work_dir}:/scratch",
             "--entrypoint", "/bin/chown",
             spec.image,

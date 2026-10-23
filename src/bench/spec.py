@@ -12,6 +12,7 @@ import yaml
 from deviations import manifest as mf
 
 from . import SCHEMA_VERSION
+from . import host
 
 DEFAULT_TIMEOUT_S = 6 * 3600
 DEFAULT_IMAGE = "sota-deps:latest"
@@ -35,6 +36,20 @@ DEFAULT_CONTAINER_PATHS = {
     "out": "/out",
     "evaluator": "ETH3DMultiViewEvaluation",
 }
+
+# The host controls of 2026-10-23 (R-ENV-07..R-ENV-09), with the author's
+# decision as the default: the measured process (and the converter, which is
+# timed as part of the method's pipeline) on the V-cache CCD, the harness and
+# the unmeasured containers on the other one; governor and EPP `performance`,
+# boost off; a sync and a 5 s idle before every measured process.
+DEFAULT_HOST_CONTROLS = {
+    "method_cpus": "0-7,16-23",
+    "harness_cpus": "8-15,24-31",
+    "require_cpufreq": True,
+    "settle_seconds": 5.0,
+    "warm_prepared": False,
+}
+
 
 class SpecError(Exception):
     """The specification cannot be executed as written."""
@@ -86,6 +101,13 @@ class Spec:
     declared_fingerprint: dict
     evaluator_sha: str = None
     keep_intermediates: bool = False
+    # None: no host control applies and the run is executed as before the
+    # controls existed (the "current setup" arm). Otherwise the normalised
+    # `host_controls` block (`parse_host_controls`).
+    host_controls: dict = None
+    # R-ENV-10: refuse a run while another process holds a context on the
+    # benchmark GPU. Off by default: the foreign processes are recorded only.
+    require_quiet_gpu: bool = False
     # The parsed methods.yaml the spec was validated against, when it was: the
     # runner resolves a borrowed converter (`converter_source: <method>`) from it.
     manifest: dict = None
@@ -114,6 +136,16 @@ class Spec:
             scene=scene, width=width
         )
 
+    @property
+    def method_cpuset(self):
+        """The method's and the converter's CPUs (`--cpuset-cpus`), or None."""
+        return (self.host_controls or {}).get("method_cpus")
+
+    @property
+    def harness_cpuset(self):
+        """The harness's, the sampler's and the evaluator's CPUs, or None."""
+        return (self.host_controls or {}).get("harness_cpus")
+
     def work_dir(self, run):
         return Path(self.paths["work_root"]) / self.campaign / run.key
 
@@ -125,6 +157,61 @@ def _require(data, key, where):
     if key not in data or data[key] is None:
         raise SpecError(f"{where}: required field `{key}` is missing")
     return data[key]
+
+
+def parse_host_controls(value, where="host_controls"):
+    """The `host_controls` block -> None (off) or a complete, normalised dict.
+
+    `false`, an absent key, or `{enabled: false}` turn every control off;
+    `true` or a mapping turn them on, each unnamed key taking its default.
+    Unknown keys are refused rather than ignored: a misspelt control that
+    silently stays at its default would measure something else. The CPU lists
+    are checked here for syntax and overlap; against this host's topology only
+    when a run is planned (`host.validate_cpusets`).
+    """
+    if value is None or value is False:
+        return None
+    if value is True:
+        value = {}
+    if not isinstance(value, dict):
+        raise SpecError(f"`{where}` must be a mapping, true or false")
+    value = dict(value)
+    enabled = value.pop("enabled", True)
+    if not isinstance(enabled, bool):
+        raise SpecError(f"`{where}.enabled` must be true or false")
+    unknown = sorted(set(value) - set(DEFAULT_HOST_CONTROLS))
+    if unknown:
+        raise SpecError(
+            f"`{where}` has unknown key(s): {', '.join(unknown)} "
+            f"(known: enabled, {', '.join(DEFAULT_HOST_CONTROLS)})"
+        )
+    if not enabled:
+        return None
+    controls = dict(DEFAULT_HOST_CONTROLS)
+    controls.update(value)
+    sets = {}
+    for key in ("method_cpus", "harness_cpus"):
+        try:
+            sets[key] = host.parse_cpulist(controls[key])
+        except host.CpuListError as exc:
+            raise SpecError(f"`{where}.{key}`: {exc}") from None
+        controls[key] = host.format_cpulist(sets[key])
+    overlap = sets["method_cpus"] & sets["harness_cpus"]
+    if overlap:
+        raise SpecError(
+            f"`{where}`: method_cpus and harness_cpus overlap on "
+            f"{host.format_cpulist(overlap)}"
+        )
+    for key in ("require_cpufreq", "warm_prepared"):
+        if not isinstance(controls[key], bool):
+            raise SpecError(f"`{where}.{key}` must be true or false")
+    try:
+        controls["settle_seconds"] = float(controls["settle_seconds"])
+    except (TypeError, ValueError):
+        raise SpecError(f"`{where}.settle_seconds` must be a number") from None
+    if controls["settle_seconds"] < 0:
+        raise SpecError(f"`{where}.settle_seconds` must not be negative")
+    return controls
 
 
 def _as_list(value, key):
@@ -251,6 +338,8 @@ def load(path, manifest=None):
         declared_fingerprint=dict(data.get("fingerprint") or {}),
         evaluator_sha=data.get("evaluator_sha"),
         keep_intermediates=bool(data.get("keep_intermediates", False)),
+        host_controls=parse_host_controls(data.get("host_controls")),
+        require_quiet_gpu=data.get("require_quiet_gpu", False),
         extra={
             k: v
             for k, v in data.items()
@@ -281,10 +370,14 @@ def load(path, manifest=None):
                 "fingerprint",
                 "evaluator_sha",
                 "keep_intermediates",
+                "host_controls",
+                "require_quiet_gpu",
             }
         },
     )
 
+    if not isinstance(spec.require_quiet_gpu, bool):
+        raise SpecError(f"{path}: `require_quiet_gpu` must be true or false")
     if spec.repeats < 1:
         raise SpecError(f"{path}: `repeats` must be at least 1 (R-STA-03)")
     if spec.shard_count < 1 or not (0 <= spec.shard_index < spec.shard_count):

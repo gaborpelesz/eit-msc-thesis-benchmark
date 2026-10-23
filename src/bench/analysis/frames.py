@@ -50,10 +50,7 @@ def connect(campaign_dirs):
     if not records:
         raise FileNotFoundError(f"{campaign_dirs}: no finished runs")
     con = duckdb.connect()
-    con.execute(
-        "CREATE VIEW runs AS SELECT * FROM "
-        f"read_json_auto({st._sql_list(records)}, union_by_name=true)"
-    )
+    st.create_runs_view(con, records)
     return con
 
 

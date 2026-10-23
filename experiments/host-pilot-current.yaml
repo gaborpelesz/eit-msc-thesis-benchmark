@@ -1,0 +1,56 @@
+# Host-controls pilot (plan step 6, vault benchmarking/host-controls.md), arm 1
+# of 2: the CURRENT setup, as campaign-01/02 ran. No CPU pinning, no cpufreq
+# gate, no settle phase (`host_controls: false`); the host state, the load and
+# the other users of the card are still recorded in every run. Pair:
+# host-pilot-controlled. The two arms run alternately, run by run, on card 0:
+#
+#   tools/run_pair.sh experiments/host-pilot-current.yaml experiments/host-pilot-controlled.yaml
+#
+# The arms need different host states: this one the host as it was (governor
+# `powersave`, EPP `balance_performance`, boost on), the controlled one the host
+# after `sudo tools/host_prep.sh cpu`. run_pair.sh does not switch them, and the
+# controlled arm refuses to start without its state, so the pilot needs a way
+# to switch between runs (an author decision; see the plan's Status section).
+#
+# The three methods with the largest host-side spread in the campaigns (ACMM,
+# MP-MVS, CUMVS; C-RES-040), on one small cell, 5 + 5 runs each. Report the
+# spread of wall time and of `input_load`. ACMM, MP-MVS: published-reference;
+# CUMVS: third-party-optimization (Fixstars), never the author's.
+# --no-debug-output is in force for MP-MVS (ACMM and CUMVS take no flag).
+
+version: 1
+campaign: host-pilot-current
+image: mvs-bench:sm120-q3
+
+methods: [ACMM, MP-MVS, CUMVS]
+repeats: 5
+order_seed: 20261023        # shared by both arms of the pair, so run_pair.sh pairs like with like
+widths: [1600]
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+method_env_by_method:
+  CUMVS:
+    MVS_BENCH_SYNC: "1"     # as in every campaign-01/02 CUMVS run (R-TIM-08)
+
+host_controls: false        # the current setup: no pinning, no cpufreq gate, no settle
+require_quiet_gpu: false    # gnome-shell holds a context on the card; recorded, not refused
+
+scenes: [pipes]
+configurations: [author]
+timeout_seconds: 21600        # R-EXP-04, D12
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

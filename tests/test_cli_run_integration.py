@@ -29,6 +29,21 @@ GPU_EVIDENCE = {
     },
 }
 
+HOST_STATE = {
+    "cpu_scaling_driver": "amd-pstate-epp",
+    "amd_pstate_status": "active",
+    "cpu_governor": "performance",
+    "cpu_epp": "performance",
+    "cpu_boost": "0",
+    "cpu_boost_global": "0",
+    "x3d_vcache_mode": "frequency",
+    "gpu_power_limit_w": 250.0,
+    "gpu_power_default_limit_w": 250.0,
+    "gpu_memory_clock_lock": "none",
+}
+
+FOREIGN = [{"pid": 3489, "name": "gnome-shell", "types": ["graphics"], "used_gpu_memory_bytes": None}]
+
 
 @pytest.fixture
 def campaign(write_spec, spec_dict, manifest, monkeypatch, tmp_path):
@@ -51,6 +66,11 @@ def campaign(write_spec, spec_dict, manifest, monkeypatch, tmp_path):
     # that need the real machine; everything between them is under test.
     monkeypatch.setattr(cli.vf, "verify", lambda manifest_path: 0)
     monkeypatch.setattr(cli.fp, "check_gpu_state", lambda gpu_index=0: ([], GPU_EVIDENCE))
+    # The host side likewise: a controlled host, and gnome-shell on the card.
+    monkeypatch.setattr(cli.fp, "host_state", lambda gpu_index=0: dict(HOST_STATE))
+    monkeypatch.setattr(
+        cli.host, "gpu_processes", lambda gpu_index=0: ([dict(p) for p in FOREIGN], None)
+    )
     # The image the campaign would run is stood in for by the working tree's
     # own build manifest, so the D24.1 gate sees an image built from it.
     image_manifest = cli.imf.compute(ROOT, manifest)
@@ -66,6 +86,8 @@ def campaign(write_spec, spec_dict, manifest, monkeypatch, tmp_path):
             "submodules": [],
             "image_manifest": image_manifest,
             "image_manifest_sha256": cli.imf.digest(image_manifest),
+            **HOST_STATE,
+            **cli.fp.cpuset_fields(k.get("host_controls")),
         },
     )
     return spec
@@ -154,3 +176,145 @@ def test_the_record_references_the_image_manifest(campaign):
     assert record["image_manifest_sha256"] == cli.imf.digest(
         record["fingerprint"]["image_manifest"]
     )
+
+
+# --- host controls (R-ENV-06..R-ENV-10) ------------------------------------------
+
+
+@pytest.fixture
+def controlled(campaign, write_spec, spec_dict, monkeypatch):
+    """The same campaign under the decided host controls, pinning stood in for."""
+    spec_dict["host_controls"] = {"settle_seconds": 0}
+    path = write_spec(spec_dict, "controlled.yaml")
+    pinned = []
+    monkeypatch.setattr(cli.host, "pin_process", lambda cpus: pinned.append(cpus) or cpus)
+    monkeypatch.setattr(cli.host, "validate_cpusets", lambda method, harness: [])
+    monkeypatch.setattr(cli.rn.os, "sync", lambda: None)
+    return path, pinned
+
+
+def _run(path):
+    return cli.main(["run", str(path), "--docker", str(FAKE_DOCKER)])
+
+
+def test_the_record_carries_the_host_evidence_of_the_gates(campaign):
+    key = sp.expand(campaign)[0].key
+    assert _run(campaign.path) == 0
+    record = _record(campaign, key)
+    assert record["foreign_gpu_process_count"] == 1
+    assert record["foreign_gpu_processes"][0]["name"] == "gnome-shell"
+    assert record["cpu_governor"] == "performance"
+    assert record["gpu_memory_clock_lock"] == "none"
+    assert record["host_controls_enabled"] is False
+    assert record["fingerprint"]["cpuset_method"] is None
+
+
+def test_a_controlled_campaign_pins_the_harness_and_binds_the_cpusets(controlled, campaign, capsys):
+    path, pinned = controlled
+    key = sp.expand(campaign)[0].key
+    assert _run(path) == 0
+    out = capsys.readouterr().out
+    assert pinned == ["8-15,24-31"]
+    assert "host     controls=on method_cpus=0-7,16-23 harness_cpus=8-15,24-31" in out
+    record = _record(campaign, key)
+    assert record["host_controls_enabled"] is True
+    assert record["settle_s"] is not None
+    assert record["fingerprint"]["cpuset_method"] == "0-7,16-23"
+    assert record["fingerprint"]["cpuset_harness"] == "8-15,24-31"
+    bound = json.loads((campaign.campaign_dir / "fingerprint.json").read_text())
+    assert bound["cpu_boost"] == "0"
+
+
+def test_the_cpufreq_gate_refuses_an_unprepared_host(controlled, campaign, monkeypatch, capsys):
+    path, _ = controlled
+    monkeypatch.setattr(
+        cli.fp, "host_state", lambda gpu_index=0: dict(HOST_STATE, cpu_governor="powersave", cpu_boost="1")
+    )
+    assert _run(path) == 1
+    err = capsys.readouterr().err
+    assert "cpu_governor is 'powersave'" in err and "cpu_boost is '1'" in err
+    assert not campaign.campaign_dir.exists()
+
+
+def test_the_cpufreq_gate_is_off_without_host_controls(campaign, monkeypatch):
+    """Old specs and pilots keep running on an unprepared host; the state is recorded."""
+    state = dict(HOST_STATE, cpu_governor="powersave", cpu_epp="balance_performance", cpu_boost="1")
+    monkeypatch.setattr(cli.fp, "host_state", lambda gpu_index=0: dict(state))
+    collect = cli.fp.collect
+    monkeypatch.setattr(cli.fp, "collect", lambda *a, **k: dict(collect(*a, **k), **state))
+    assert _run(campaign.path) == 0
+    assert _record(campaign, sp.expand(campaign)[0].key)["cpu_governor"] == "powersave"
+
+
+def test_a_host_that_changes_mid_campaign_stops_it(campaign, monkeypatch, capsys):
+    calls = []
+
+    def drifting(gpu_index=0):
+        calls.append(1)
+        # The campaign-start gate sees the bound state, the per-run one does not.
+        return dict(HOST_STATE, cpu_boost="1" if len(calls) > 1 else "0")
+
+    monkeypatch.setattr(cli.fp, "host_state", drifting)
+    assert _run(campaign.path) == 1
+    err = capsys.readouterr().err
+    assert "cpu_boost changed since the campaign was bound" in err
+    assert not list(campaign.campaign_dir.glob("*__r1"))
+
+
+def test_require_quiet_gpu_refuses_a_card_with_a_foreign_context(
+    campaign, write_spec, spec_dict, capsys
+):
+    spec_dict["require_quiet_gpu"] = True
+    assert _run(write_spec(spec_dict, "quiet.yaml")) == 1
+    err = capsys.readouterr().err
+    assert "GPU 0 is not quiet" in err and "gnome-shell (pid 3489, graphics)" in err
+
+
+def test_require_quiet_gpu_refuses_when_the_card_cannot_be_listed(
+    campaign, write_spec, spec_dict, monkeypatch, capsys
+):
+    monkeypatch.setattr(cli.host, "gpu_processes", lambda gpu_index=0: (None, "NVML unavailable"))
+    spec_dict["require_quiet_gpu"] = True
+    assert _run(write_spec(spec_dict, "quiet.yaml")) == 1
+    assert "not known to be quiet" in capsys.readouterr().err
+
+
+def test_a_quiet_card_passes_the_gate(campaign, write_spec, spec_dict, monkeypatch):
+    monkeypatch.setattr(cli.host, "gpu_processes", lambda gpu_index=0: ([], None))
+    spec_dict["require_quiet_gpu"] = True
+    path = write_spec(spec_dict, "quiet.yaml")
+    assert _run(path) == 0
+    record = _record(sp.load(path), sp.expand(campaign)[0].key)
+    assert record["foreign_gpu_process_count"] == 0
+    assert record["require_quiet_gpu"] is True
+
+
+def test_cpusets_that_do_not_fit_the_host_refuse_even_a_dry_run(
+    campaign, write_spec, spec_dict, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        cli.host, "validate_cpusets", lambda method, harness: ["harness_cpus names CPU(s) 40"]
+    )
+    spec_dict["host_controls"] = True
+    path = write_spec(spec_dict, "controlled.yaml")
+    assert cli.main(["run", str(path), "--dry-run"]) == 1
+    assert "do not fit this host" in capsys.readouterr().err
+
+
+def test_dry_run_shows_the_cpusets(campaign, write_spec, spec_dict, monkeypatch, capsys):
+    monkeypatch.setattr(cli.host, "validate_cpusets", lambda method, harness: [])
+    spec_dict["host_controls"] = True
+    assert cli.main(["run", str(write_spec(spec_dict, "controlled.yaml")), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "host     controls=on" in out
+    assert "--cpuset-cpus 0-7,16-23" in out and "--cpuset-cpus 8-15,24-31" in out
+
+
+def test_the_second_run_records_the_first_as_its_predecessor(campaign, write_spec, spec_dict):
+    spec_dict["repeats"] = 2
+    path = write_spec(spec_dict, "two.yaml")
+    spec = sp.load(path)
+    first, second = sp.expand(spec)
+    assert _run(path) == 0
+    assert _record(spec, second.key)["previous_run_key"] == first.key
+    assert _record(spec, second.key)["previous_run_gap_s"] >= 0

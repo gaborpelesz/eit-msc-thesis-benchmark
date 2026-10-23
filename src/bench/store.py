@@ -52,6 +52,52 @@ CANNED_REPORTS = {
 }
 
 
+# Record fields added with the host controls (2026-10-23), with their DuckDB
+# types. A campaign recorded before then has none of them, and a view over it
+# alone would refuse every query naming one; the views add each missing column
+# as a typed NULL so the same query runs on old and new campaigns (R-STO-06).
+HOST_RECORD_COLUMNS = {
+    "host_controls_enabled": "BOOLEAN",
+    "host_controls_json": "VARCHAR",
+    "cpuset_method": "VARCHAR",
+    "cpuset_harness": "VARCHAR",
+    "harness_cpu_affinity": "VARCHAR",
+    "sampler_cpu_affinity": "VARCHAR",
+    "cpu_governor": "VARCHAR",
+    "cpu_epp": "VARCHAR",
+    "cpu_boost": "VARCHAR",
+    "x3d_vcache_mode": "VARCHAR",
+    "gpu_power_limit_w": "DOUBLE",
+    "gpu_memory_clock_lock": "VARCHAR",
+    "loadavg_at_run_start": "DOUBLE[]",
+    "loadavg_at_measured_start": "DOUBLE[]",
+    "require_quiet_gpu": "BOOLEAN",
+    "foreign_gpu_processes": (
+        "STRUCT(pid BIGINT, name VARCHAR, types VARCHAR[], used_gpu_memory_bytes BIGINT)[]"
+    ),
+    "foreign_gpu_process_count": "BIGINT",
+    "foreign_gpu_processes_error": "VARCHAR",
+    "previous_run_key": "VARCHAR",
+    "previous_run_campaign": "VARCHAR",
+    "previous_run_gap_s": "DOUBLE",
+    "settle_s": "DOUBLE",
+    "settle_sync_s": "DOUBLE",
+    "warm_prepared_bytes": "BIGINT",
+}
+
+
+def create_runs_view(con, records):
+    """`runs` over the given run.json files, every HOST_RECORD_COLUMNS present."""
+    source = f"read_json_auto({_sql_list(records)}, union_by_name=true)"
+    present = {row[0] for row in con.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()}
+    fill = "".join(
+        f", CAST(NULL AS {kind}) AS {name}"
+        for name, kind in HOST_RECORD_COLUMNS.items()
+        if name not in present
+    )
+    con.execute(f"CREATE VIEW runs AS SELECT *{fill} FROM {source}")
+
+
 def is_run_key_dir(path):
     """Only bare run keys are part of the queryable store.
 
@@ -411,6 +457,47 @@ def build_record(spec, manifest, entry, run, result, fingerprint, deviations, re
         "notes": result.get("notes") or [],
         "warm_cache_bytes": result.get("warm_cache_bytes"),
         "work_dir": result.get("work_dir"),
+        # Host controls (R-ENV-07..R-ENV-10). The spec's setting, then what
+        # was observed: the affinity the harness and the sampler actually had,
+        # the host state read before this run (the campaign's bound values
+        # are in `fingerprint`), load, other users of the card, the previous
+        # run and the settle phase. Flat, so they group and filter directly.
+        "host_controls_enabled": spec.host_controls is not None,
+        "host_controls_json": (
+            json.dumps(spec.host_controls, sort_keys=True) if spec.host_controls else None
+        ),
+        "cpuset_method": spec.method_cpuset,
+        "cpuset_harness": spec.harness_cpuset,
+        "harness_cpu_affinity": result.get("harness_cpu_affinity"),
+        "sampler_cpu_affinity": telemetry.get("cpu_affinity"),
+        **{
+            field: (result.get("host_state") or {}).get(field)
+            for field in (
+                "cpu_governor",
+                "cpu_epp",
+                "cpu_boost",
+                "x3d_vcache_mode",
+                "gpu_power_limit_w",
+                "gpu_memory_clock_lock",
+            )
+        },
+        "loadavg_at_run_start": result.get("loadavg_at_run_start"),
+        "loadavg_at_measured_start": result.get("loadavg_at_measured_start"),
+        "require_quiet_gpu": spec.require_quiet_gpu,
+        # Never [] for "not known": the count is null then, and the error says why.
+        "foreign_gpu_processes": result.get("foreign_gpu_processes") or [],
+        "foreign_gpu_process_count": (
+            len(result["foreign_gpu_processes"])
+            if result.get("foreign_gpu_processes") is not None
+            else None
+        ),
+        "foreign_gpu_processes_error": result.get("foreign_gpu_processes_error"),
+        "previous_run_key": result.get("previous_run_key"),
+        "previous_run_campaign": result.get("previous_run_campaign"),
+        "previous_run_gap_s": result.get("previous_run_gap_s"),
+        "settle_s": result.get("settle_s"),
+        "settle_sync_s": result.get("settle_sync_s"),
+        "warm_prepared_bytes": result.get("warm_prepared_bytes"),
     }
 
 
@@ -541,10 +628,7 @@ def connect(campaign_dir):
     records = [str(d / "run.json") for d in directories]
     # A view definition cannot carry prepared parameters, so the file list is
     # inlined as a SQL list literal with quotes escaped.
-    con.execute(
-        f"CREATE VIEW runs AS SELECT * FROM "
-        f"read_json_auto({_sql_list(records)}, union_by_name=true)"
-    )
+    create_runs_view(con, records)
     telemetry = [
         str(d / "telemetry.parquet") for d in directories if (d / "telemetry.parquet").exists()
     ]

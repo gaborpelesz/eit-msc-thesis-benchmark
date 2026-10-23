@@ -25,6 +25,7 @@ from deviations import verify as vf
 
 from . import evaluate as ev
 from . import fingerprint as fp
+from . import host
 from . import image_manifest as imf
 from . import phases as ph
 from . import runner as rn
@@ -56,6 +57,7 @@ def cmd_plan(args):
         print(f"{index:4d}  {run.key}")
     print(f"\n{len(runs)} runs  (campaign {spec.campaign}, order seed {spec.order_seed}, "
           f"shard {spec.shard_index + 1}/{spec.shard_count}, timeout {spec.timeout_s}s)")
+    print(_host_controls_line(spec))
     if args.pilot:
         estimates, unknown = _project(runs, args.pilot)
         print(
@@ -114,6 +116,59 @@ def cmd_image_manifest(args):
     print(text, end="")
     print(f"wrote {out} (sha256 of the comparable part: {imf.digest(document)})", file=sys.stderr)
     return 0
+
+
+def _host_controls_line(spec):
+    """One line that tells the two arms of the host-controls pilot apart."""
+    controls = spec.host_controls
+    quiet = "refuse" if spec.require_quiet_gpu else "record"
+    if not controls:
+        return f"host     controls=off quiet_gpu={quiet}"
+    return (
+        f"host     controls=on method_cpus={controls['method_cpus']} "
+        f"harness_cpus={controls['harness_cpus']} "
+        f"cpufreq_gate={'on' if controls['require_cpufreq'] else 'off'} "
+        f"settle={controls['settle_seconds']:g}s "
+        f"warm_prepared={'on' if controls['warm_prepared'] else 'off'} quiet_gpu={quiet}"
+    )
+
+
+def check_host_controls(spec):
+    """R-ENV-07: the spec's CPU sets against this host's topology; problems."""
+    if not spec.host_controls:
+        return []
+    return host.validate_cpusets(spec.method_cpuset, spec.harness_cpuset)
+
+
+def check_host(spec):
+    """R-ENV-08 and R-ENV-10 before a run: (problems, evidence).
+
+    The evidence is recorded in the run whether or not any gate is on: the
+    host state read here and every process holding a context on the card.
+    """
+    problems = []
+    state = fp.host_state(spec.gpu_index)
+    if spec.host_controls and spec.host_controls["require_cpufreq"]:
+        problems += host.check_cpufreq(state)
+    processes, error = host.gpu_processes(spec.gpu_index)
+    if spec.require_quiet_gpu:
+        if processes is None:
+            problems.append(
+                f"the processes on GPU {spec.gpu_index} cannot be listed ({error}), so the "
+                "card is not known to be quiet (R-ENV-10)"
+            )
+        elif processes:
+            problems.append(
+                f"GPU {spec.gpu_index} is not quiet (R-ENV-10): "
+                f"{host.describe_processes(processes)} hold(s) a context on it; "
+                "stop them (for gnome-shell: `sudo tools/host_prep.sh headless`)"
+            )
+    evidence = {
+        "host_state": state,
+        "foreign_gpu_processes": processes,
+        "foreign_gpu_processes_error": error,
+    }
+    return problems, evidence
 
 
 def check_image_manifest(spec, fingerprint, manifest, root):
@@ -298,6 +353,19 @@ def cmd_visualize(args):
     return status
 
 
+def _mark_last_run(spec, run):
+    """The host's previous-run marker, for the next run's gap (R-ENV-03).
+
+    Written once the harness is done with an attempt, whatever its outcome:
+    an aborted attempt also left the host busy. Never allowed to turn a
+    recorded run into a harness failure.
+    """
+    try:
+        host.write_last_run(spec.paths["work_root"], spec.campaign, run.key)
+    except OSError as exc:
+        print(f"warning  previous-run marker not written: {exc}", file=sys.stderr)
+
+
 _STOP = {"requested": False}
 
 
@@ -336,7 +404,15 @@ def cmd_run(args):
             print(f"no run in this specification matches {args.only}", file=sys.stderr)
             return 2
 
+    problems = check_host_controls(spec)
+    if problems:
+        print("the spec's host_controls do not fit this host (R-ENV-07):", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+
     if args.dry_run:
+        print(_host_controls_line(spec))
         for run in runs:
             entry = _entry(manifest, run.method)
             plan = rn.plan_commands(spec, entry, run, docker=args.docker)
@@ -354,6 +430,12 @@ def cmd_run(args):
         return 0
 
     _install_stop_handlers()
+
+    # R-ENV-07: the harness, and every thread and child it starts from here on
+    # -- the sampler, the docker CLI -- runs on the harness CPUs.
+    if spec.host_controls:
+        pinned = host.pin_process(spec.harness_cpuset)
+        print(f"pinned   harness to CPUs {pinned} (now {host.affinity()})", flush=True)
 
     # R-ENV-01: the deviation verifier gates every benchmark run.
     if vf.verify(args.manifest) != 0:
@@ -373,7 +455,20 @@ def cmd_run(args):
         print(json.dumps(evidence, indent=2, sort_keys=True), file=sys.stderr)
         return 1
 
-    fingerprint = fp.collect(spec.image, gpu_index=spec.gpu_index, repo_root=root)
+    # R-ENV-08, R-ENV-10: CPU frequency policy and a quiet card, per spec.
+    problems, _ = check_host(spec)
+    if problems:
+        print("the host is not in the state the spec requires:", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+
+    fingerprint = fp.collect(
+        spec.image,
+        gpu_index=spec.gpu_index,
+        repo_root=root,
+        host_controls=spec.host_controls,
+    )
 
     # D24.1: bind the image to the code the records will claim, before a
     # campaign directory exists.
@@ -390,6 +485,7 @@ def cmd_run(args):
         f"method_env={json.dumps(spec.method_env, sort_keys=True)}",
         flush=True,
     )
+    print(_host_controls_line(spec), flush=True)
 
     deviations = st.deviations_document(manifest, root)
     try:
@@ -413,6 +509,20 @@ def cmd_run(args):
         if problems:
             print(f"stop before {run.key}: the GPU left its measurement state:", file=sys.stderr)
             for problem in problems:
+                print(f"  - {problem}", file=sys.stderr)
+            return 1
+        # R-ENV-08, R-ENV-10, and R-ENV-06 for the host-side fields, which can
+        # change between runs without a reboot.
+        host_problems, host_evidence = check_host(spec)
+        drift = fp.host_drift(fingerprint, host_evidence["host_state"])
+        host_problems += [
+            f"{field} changed since the campaign was bound: campaign={was!r} now={now!r} "
+            "(R-ENV-06)"
+            for field, (was, now) in drift.items()
+        ]
+        if host_problems:
+            print(f"stop before {run.key}: the host left the campaign's state:", file=sys.stderr)
+            for problem in host_problems:
                 print(f"  - {problem}", file=sys.stderr)
             return 1
         entry = _entry(manifest, run.method)
@@ -444,7 +554,13 @@ def cmd_run(args):
         print(f"run      {run.key}", flush=True)
         try:
             result = rn.execute(
-                spec, entry, run, tmp_dir, docker=args.docker, gpu_state_evidence=evidence
+                spec,
+                entry,
+                run,
+                tmp_dir,
+                docker=args.docker,
+                gpu_state_evidence=evidence,
+                host_evidence=host_evidence,
             )
             result = rn.collect_point_cloud(spec, entry, run, result, tmp_dir)
             result = rn.run_evaluation(spec, run, result, tmp_dir, docker=args.docker)
@@ -455,6 +571,7 @@ def cmd_run(args):
             st.write_record(tmp_dir, record)
             final = rn.commit_run_dir(tmp_dir)
         except KeyboardInterrupt:
+            _mark_last_run(spec, run)
             print(
                 f"\ninterrupted; {tmp_dir} is left in place and will be renamed aside "
                 "on the next attempt (R-RES-01, R-RES-03).",
@@ -470,8 +587,10 @@ def cmd_run(args):
             print(f"ERROR    {run.key}: harness failure, attempt kept at {aside}", file=sys.stderr)
             traceback.print_exc()
             failures += 1
+            _mark_last_run(spec, run)
             continue
 
+        _mark_last_run(spec, run)
         executed += 1
         if record["status"] != "ok":
             failures += 1

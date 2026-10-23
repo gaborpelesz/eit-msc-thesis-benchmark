@@ -4,8 +4,10 @@ R-ENV-02, R-ENV-03, R-ENV-04, R-ENV-06, R-EXP-03, R-RES-04, R-STO-01.
 
 The fingerprint is captured once per campaign start, written to
 `fingerprint.json` in the campaign directory and repeated in every run record.
-Four of its fields are load-bearing (`LOAD_BEARING`); a machine that differs in
-any of them may not start or continue the campaign.
+Its load-bearing fields (`LOAD_BEARING`) are the platform's: a machine that
+differs in any of them may not start or continue the campaign. The host-side
+ones (`HOST_LOAD_BEARING`) can change without a reboot, so they are re-read and
+compared before every run as well (`host_drift`).
 """
 
 import json
@@ -16,8 +18,28 @@ import subprocess
 import time
 from pathlib import Path
 
-# R-ENV-06.
-LOAD_BEARING = ("gpu_model", "driver_version", "cuda_version", "image_digest")
+from . import host
+
+# R-ENV-06. The first four since the harness existed; the rest since the host
+# controls (2026-10-23). A fingerprint written before then has none of the
+# later fields, so such a campaign cannot be continued by this harness (`bind`
+# says why); its records stay readable and queryable.
+HOST_LOAD_BEARING = (
+    "cpu_governor",
+    "cpu_epp",
+    "cpu_boost",
+    "gpu_power_limit_w",
+    "gpu_memory_clock_lock",
+)
+LOAD_BEARING = (
+    "gpu_model",
+    "driver_version",
+    "cuda_version",
+    "image_digest",
+    *HOST_LOAD_BEARING,
+    "cpuset_method",
+    "cpuset_harness",
+)
 
 
 class FingerprintMismatch(Exception):
@@ -175,7 +197,42 @@ def submodule_shas(repo_root):
     return sorted(shas, key=lambda r: r["path"])
 
 
-def collect(image, gpu_index=0, repo_root=None, docker="docker", probe_image=True):
+def _watts(value):
+    """`250.00 W` -> 250.0; `[N/A]` and anything else -> None."""
+    try:
+        return float(str(value).strip().split()[0])
+    except (ValueError, IndexError, AttributeError):
+        return None
+
+
+def host_state(gpu_index=0):
+    """The host-side settings a run depends on that can change without a reboot.
+
+    CPU governor, EPP and boost (R-ENV-08), the x3d cache-preference mode, the
+    GPU power limit and whether `host_prep.sh` locked the memory clock. Queried
+    separately from `collect`'s GPU query: a field this driver does not support
+    would fail that whole query and blank the GPU model with it.
+    """
+    state = host.cpufreq_state()
+    power = nvidia_smi_query(["power.limit", "power.default_limit"], gpu_index) or {}
+    state["gpu_power_limit_w"] = _watts(power.get("power.limit"))
+    state["gpu_power_default_limit_w"] = _watts(power.get("power.default_limit"))
+    state["gpu_memory_clock_lock"] = host.memory_clock_lock(gpu_index)
+    return state
+
+
+def cpuset_fields(host_controls=None):
+    """The applied CPU sets, as fingerprint fields; None when no control applies."""
+    controls = host_controls or {}
+    return {
+        "cpuset_method": controls.get("method_cpus"),
+        "cpuset_harness": controls.get("harness_cpus"),
+    }
+
+
+def collect(
+    image, gpu_index=0, repo_root=None, docker="docker", probe_image=True, host_controls=None
+):
     gpu = nvidia_smi_query(
         [
             "name",
@@ -207,7 +264,10 @@ def collect(image, gpu_index=0, repo_root=None, docker="docker", probe_image=Tru
         "os": os_release(),
         "kernel": platform.release(),
         "python": platform.python_version(),
+        "cpu_l3_domains": host.l3_domains(),
     }
+    fp.update(host_state(gpu_index))
+    fp.update(cpuset_fields(host_controls))
     from . import image_manifest as imf
 
     fp.update(image_identity(image, docker=docker))
@@ -250,12 +310,20 @@ def bind(campaign_dir, fingerprint, declared=None):
         existing = json.loads(path.read_text())
         diff = _differences(existing, fingerprint)
         if diff:
+            predates = sorted(f for f in diff if f not in existing)
             raise FingerprintMismatch(
                 f"campaign {campaign_dir.name} is bound to a different machine; "
                 "its measurements would not be comparable (R-ENV-06, D13):\n"
                 + "\n".join(
                     f"  {f}: campaign={was!r} machine={now!r}"
                     for f, (was, now) in diff.items()
+                )
+                + (
+                    "\nThe campaign's fingerprint predates "
+                    f"{', '.join(predates)} (host controls, 2026-10-23): the state it "
+                    "ran under is unknown, so it cannot be shown to be this one."
+                    if predates
+                    else ""
                 )
                 + "\nRun the remaining runs on the original machine, or start a "
                 "new campaign."
@@ -265,6 +333,15 @@ def bind(campaign_dir, fingerprint, declared=None):
     campaign_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(fingerprint, indent=2, sort_keys=True) + "\n")
     return fingerprint
+
+
+def host_drift(bound, state):
+    """R-ENV-06 between runs: host-side load-bearing fields that moved.
+
+    `bound` is the campaign's fingerprint, `state` a fresh `host_state()`.
+    Returns {field: (campaign, now)}; non-empty means the run may not start.
+    """
+    return _differences(bound, state, HOST_LOAD_BEARING)
 
 
 # R-ENV-02, third detection route. An idle GPU whose clocks are not locked

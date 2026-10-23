@@ -11,6 +11,15 @@ BASE = {
     "image_digest": "sha256:aaaa",
     "hostname": "fleet-01",
     "cpu_model": "some cpu",
+    "cpu_governor": "performance",
+    "cpu_epp": "performance",
+    "cpu_boost": "0",
+    "gpu_power_limit_w": 250.0,
+    "gpu_memory_clock_lock": "none",
+    "cpuset_method": "0-7,16-23",
+    "cpuset_harness": "8-15,24-31",
+    "x3d_vcache_mode": "frequency",
+    "kernel": "7.0.0-38-generic",
 }
 
 
@@ -33,6 +42,62 @@ def test_bind_hard_stops_on_a_load_bearing_mismatch(tmp_path, field):
     assert field in str(excinfo.value)
     # The campaign's own fingerprint is left untouched.
     assert json.loads((tmp_path / "fingerprint.json").read_text())[field] == BASE[field]
+
+
+def test_the_host_fields_of_the_decision_are_load_bearing():
+    """Governor, boost and the CPU sets at least (host-controls plan, R-ENV-06)."""
+    for field in ("cpu_governor", "cpu_epp", "cpu_boost", "cpuset_method", "cpuset_harness"):
+        assert field in fp.LOAD_BEARING
+    # Recorded, not binding: they say how, not whether, the platform is the same.
+    for field in ("x3d_vcache_mode", "kernel", "hostname", "cpu_l3_domains"):
+        assert field not in fp.LOAD_BEARING
+
+
+def test_a_campaign_whose_fingerprint_predates_the_host_fields_is_not_continued(tmp_path):
+    old = {k: BASE[k] for k in ("gpu_model", "driver_version", "cuda_version", "image_digest")}
+    (tmp_path / "fingerprint.json").write_text(json.dumps(old))
+    with pytest.raises(fp.FingerprintMismatch, match="predates") as excinfo:
+        fp.bind(tmp_path, BASE)
+    assert "cpu_governor" in str(excinfo.value)
+    # Its fingerprint is left as it was: readable, and still the old one.
+    assert json.loads((tmp_path / "fingerprint.json").read_text()) == old
+
+
+def test_an_uncontrolled_campaign_binds_its_null_cpusets(tmp_path):
+    uncontrolled = dict(BASE, cpuset_method=None, cpuset_harness=None)
+    fp.bind(tmp_path, uncontrolled)
+    assert fp.bind(tmp_path, dict(uncontrolled))["cpuset_method"] is None
+    with pytest.raises(fp.FingerprintMismatch, match="cpuset_method"):
+        fp.bind(tmp_path, BASE)
+
+
+def test_host_drift_names_only_the_host_fields_that_moved():
+    state = dict(BASE, cpu_boost="1", hostname="elsewhere", kernel="other")
+    assert fp.host_drift(BASE, state) == {"cpu_boost": ("0", "1")}
+    assert fp.host_drift(BASE, dict(BASE)) == {}
+
+
+def test_host_state_reads_power_and_the_memory_lock(monkeypatch):
+    monkeypatch.setattr(fp.host, "cpufreq_state", lambda: {"cpu_governor": "performance"})
+    monkeypatch.setattr(
+        fp,
+        "nvidia_smi_query",
+        lambda fields, gpu_index=0: {"power.limit": "250.00 W", "power.default_limit": "[N/A]"},
+    )
+    monkeypatch.setattr(fp.host, "memory_clock_lock", lambda gpu_index=0: "13801")
+    state = fp.host_state(0)
+    assert state["gpu_power_limit_w"] == 250.0
+    assert state["gpu_power_default_limit_w"] is None
+    assert state["gpu_memory_clock_lock"] == "13801"
+    assert state["cpu_governor"] == "performance"
+
+
+def test_cpuset_fields_are_null_without_host_controls():
+    assert fp.cpuset_fields(None) == {"cpuset_method": None, "cpuset_harness": None}
+    assert fp.cpuset_fields({"method_cpus": "0-7", "harness_cpus": "8-15"}) == {
+        "cpuset_method": "0-7",
+        "cpuset_harness": "8-15",
+    }
 
 
 def test_declared_fingerprint_is_checked_before_the_campaign_exists(tmp_path):

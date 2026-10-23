@@ -396,3 +396,38 @@ def test_the_record_carries_the_runs_on_disk_footprint(write_spec, spec_dict, ma
     result["intermediates_bytes"] = 4096
     assert _record(spec, manifest, run, result)["intermediates_bytes"] == 4096
     assert _record(spec, manifest, run, _result())["intermediates_bytes"] is None
+
+
+def test_a_campaign_recorded_before_the_host_fields_answers_queries_that_name_them(
+    write_spec, spec_dict, manifest
+):
+    """R-STO-06: old and new campaigns take the same SQL; old ones answer NULL."""
+    from bench.analysis import frames as fr
+
+    spec = sp.load(write_spec(spec_dict), manifest)
+    campaign = spec.campaign_dir
+    campaign.mkdir(parents=True)
+    for run in sp.expand(spec)[:2]:
+        tmp_dir, _ = rn.open_run_dir(campaign, run.key)
+        record = _record(spec, manifest, run, _result())
+        for field in st.HOST_RECORD_COLUMNS:
+            record.pop(field, None)
+        record["fingerprint"] = {"gpu_model": "x", "image_digest": "sha256:x", "submodules": []}
+        st.write_record(tmp_dir, record)
+        rn.commit_run_dir(tmp_dir)
+
+    columns = ", ".join(st.HOST_RECORD_COLUMNS)
+    for con in (st.connect(campaign), fr.connect(campaign)):
+        rows = con.execute(f"SELECT {columns} FROM runs").fetchall()
+        assert len(rows) == 2 and all(v is None for row in rows for v in row)
+        # Typed NULLs: arithmetic and list functions bind.
+        con.execute(
+            "SELECT avg(settle_s), max(previous_run_gap_s), max(len(loadavg_at_run_start)), "
+            "sum(len(foreign_gpu_processes)) FROM runs"
+        ).fetchall()
+
+
+def test_new_records_carry_every_host_column(write_spec, spec_dict, manifest):
+    spec = sp.load(write_spec(spec_dict), manifest)
+    record = _record(spec, manifest, sp.expand(spec)[0], _result())
+    assert set(st.HOST_RECORD_COLUMNS) <= set(record)

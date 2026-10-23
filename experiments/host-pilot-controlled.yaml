@@ -1,0 +1,56 @@
+# Host-controls pilot (plan step 6, vault benchmarking/host-controls.md), arm 2
+# of 2: the CONTROLLED setup, per the author's decisions of 2026-10-23. The
+# method and its converter on the V-cache CCD (CPUs 0-7,16-23, 96 MB L3); the
+# harness, the sampler and the evaluator on the other CCD (8-15,24-31);
+# governor and EPP `performance` and boost off, refused otherwise (R-ENV-08);
+# a sync and a 5 s idle before every measured process (R-ENV-09). Pair:
+# host-pilot-current; read its header for how the two arms are run.
+#
+# Host preparation for this arm: `sudo tools/host_prep.sh cpu` (and `gpu
+# <MHz>` as for every campaign). The memory clock is not locked: that is an
+# open decision (plan step 4), and this pilot does not measure it.
+
+version: 1
+campaign: host-pilot-controlled
+image: mvs-bench:sm120-q3
+
+methods: [ACMM, MP-MVS, CUMVS]
+repeats: 5
+order_seed: 20261023        # shared by both arms of the pair, so run_pair.sh pairs like with like
+widths: [1600]
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+method_env_by_method:
+  CUMVS:
+    MVS_BENCH_SYNC: "1"     # as in every campaign-01/02 CUMVS run (R-TIM-08)
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false      # plan step 3 calls this optional; off, so the pilot changes one thing less
+require_quiet_gpu: false    # gnome-shell holds a context on the card; recorded, not refused
+
+scenes: [pipes]
+configurations: [author]
+timeout_seconds: 21600        # R-EXP-04, D12
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "0"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

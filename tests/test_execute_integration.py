@@ -313,3 +313,107 @@ def test_debug_output_upstream_reaches_the_measured_container(
     # R-ART-02 measures the footprint before the scratch tree goes, which is
     # what the debug arm is compared on.
     assert record["intermediates_bytes"] > 0
+
+
+# --- host controls (R-ENV-03, R-ENV-09) ------------------------------------------
+
+
+def test_an_uncontrolled_run_records_the_host_but_does_not_settle(
+    prepared_spec, manifest, fake_docker
+):
+    _, final, record = _run_once(prepared_spec, manifest, fake_docker)
+    assert record["host_controls_enabled"] is False
+    assert record["settle_s"] is None
+    assert "settle" not in (final / "phases.harness.txt").read_text()
+    assert record["cpuset_method"] is None
+    assert "--cpuset-cpus" not in record["command"]
+    # Recorded either way.
+    assert len(record["loadavg_at_run_start"]) == 3
+    assert len(record["loadavg_at_measured_start"]) == 3
+    assert record["harness_cpu_affinity"]
+    assert record["sampler_cpu_affinity"]
+    # No gate ran, so nothing is known about other users of the card: the
+    # count is null, never a 0 that would read as "the card was quiet".
+    assert record["foreign_gpu_processes"] == []
+    assert record["foreign_gpu_process_count"] is None
+
+
+def test_a_controlled_run_settles_outside_the_measured_region(
+    write_spec, spec_dict, manifest, fake_docker, monkeypatch
+):
+    spec_dict.update(methods=["ACMM"], widths=[3200], repeats=1)
+    spec_dict["host_controls"] = {"settle_seconds": 0.3, "warm_prepared": True}
+    spec = sp.load(write_spec(spec_dict, "controlled.yaml"), manifest)
+    scene = spec.raw_scene_dir("courtyard", 3200)
+    (scene / "images").mkdir(parents=True)
+    (scene / "images" / "one.jpg").write_bytes(b"\xff" * 4096)
+    spec.ground_truth_mlp("courtyard", 3200).parent.mkdir(parents=True, exist_ok=True)
+    spec.ground_truth_mlp("courtyard", 3200).write_text("<MeshLabProject/>")
+    spec.campaign_dir.mkdir(parents=True)
+    synced = []
+    monkeypatch.setattr(rn.os, "sync", lambda: synced.append(True))
+
+    _, final, record = _run_once(spec, manifest, fake_docker)
+
+    assert record["status"] == "ok"
+    assert synced == [True]
+    assert record["settle_s"] >= 0.3
+    assert record["settle_sync_s"] >= 0
+    phases = {p["name"]: p for p in record["phases"]}
+    assert phases["settle"]["source"] == "harness"
+    assert phases["settle"]["total_s"] == pytest.approx(record["settle_s"], abs=1e-6)
+    assert "preprocess.warm_prepared" in phases
+    assert record["warm_prepared_bytes"] > 0
+    # Neither wall field contains the settle phase: the convert phase plus the
+    # measured process make up the second, exactly.
+    assert record["wall_time_with_preprocess_s"] == pytest.approx(
+        record["wall_time_s"] + record["preprocess_convert_s"]
+    )
+    trace = (final / "phases.harness.txt").read_text()
+    assert "PHASE settle BEGIN" in trace and "idle_s=0.3" in trace
+    assert record["cpuset_method"] == "0-7,16-23"
+    assert record["command"][record["command"].index("--cpuset-cpus") + 1] == "0-7,16-23"
+    assert json.loads(record["host_controls_json"])["settle_seconds"] == 0.3
+
+
+def test_host_evidence_from_the_gates_reaches_the_record(prepared_spec, manifest, fake_docker):
+    run = sp.expand(prepared_spec)[0]
+    entry = sp.method_entry(manifest, run.method)
+    tmp_dir, _ = rn.open_run_dir(prepared_spec.campaign_dir, run.key)
+    foreign = [{"pid": 3489, "name": "gnome-shell", "types": ["graphics"], "used_gpu_memory_bytes": 3}]
+    result = rn.execute(
+        prepared_spec,
+        entry,
+        run,
+        tmp_dir,
+        docker=fake_docker,
+        host_evidence={
+            "host_state": {"cpu_governor": "powersave", "cpu_boost": "1", "gpu_power_limit_w": 250.0},
+            "foreign_gpu_processes": foreign,
+            "foreign_gpu_processes_error": None,
+        },
+    )
+    record = st.build_record(
+        prepared_spec, manifest, entry, run, result,
+        {"gpu_model": "fake", "image_digest": "sha256:fake", "submodules": []},
+        {"methods": [{"name": entry["name"], "fork_sha": "f" * 40}]},
+        ROOT,
+    )
+    assert record["foreign_gpu_processes"] == foreign
+    assert record["foreign_gpu_process_count"] == 1
+    assert record["cpu_governor"] == "powersave"
+    assert record["cpu_boost"] == "1"
+    assert record["gpu_power_limit_w"] == 250.0
+    assert record["cpu_epp"] is None
+
+
+def test_the_previous_run_and_the_gap_since_it_are_recorded(
+    prepared_spec, manifest, fake_docker
+):
+    from bench import host
+
+    host.write_last_run(prepared_spec.paths["work_root"], "other-arm", "ACMM__pipes__w1600__author__r3")
+    _, _, record = _run_once(prepared_spec, manifest, fake_docker)
+    assert record["previous_run_key"] == "ACMM__pipes__w1600__author__r3"
+    assert record["previous_run_campaign"] == "other-arm"
+    assert 0 <= record["previous_run_gap_s"] < 60

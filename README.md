@@ -117,7 +117,14 @@ bench phases results/pilot-a/<run key> [--depth N]
 `bench run` refuses to start when `deviations verify` fails (R-ENV-01), when the
 benchmark GPU has unlocked clocks, persistence mode off or a display attached
 (R-ENV-02), or when the campaign's `fingerprint.json` was written on a machine
-with a different GPU model, driver, CUDA version or image digest (R-ENV-06).
+with a different GPU model, driver, CUDA version or image digest, CPU governor,
+EPP or boost state, GPU power limit or memory-clock lock, or CPU sets
+(R-ENV-06; the host-side fields are re-checked before every run). A spec with a
+`host_controls:` block also pins the method to one CPU set and the harness to
+another, refuses a host whose governor and EPP are not `performance` or whose
+boost is on (`sudo tools/host_prep.sh cpu`), and syncs and idles before each
+measured process (R-ENV-07..R-ENV-09); `require_quiet_gpu: true` refuses a
+card on which another process holds a context (R-ENV-10).
 The first SIGINT pauses after the run in flight has been recorded; the second
 aborts it.
 

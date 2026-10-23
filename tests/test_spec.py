@@ -152,3 +152,76 @@ def test_unquoted_yaml_off_is_refused_with_the_fix(tmp_path, spec_dict, manifest
     path.write_text(_yaml.safe_dump(spec_dict, sort_keys=False) + "\ndebug_output: off\n")
     with pytest.raises(sp.SpecError, match='write it quoted'):
         sp.load(path, manifest)
+
+
+# --- host controls (R-ENV-07..R-ENV-10) ---------------------------------------
+
+
+def test_a_spec_without_host_controls_runs_as_before(write_spec, spec_dict, manifest):
+    spec = sp.load(write_spec(spec_dict), manifest)
+    assert spec.host_controls is None
+    assert spec.method_cpuset is None and spec.harness_cpuset is None
+    assert spec.require_quiet_gpu is False
+    assert "host_controls" not in spec.extra and "require_quiet_gpu" not in spec.extra
+
+
+def test_host_controls_default_to_the_authors_decision(write_spec, spec_dict, manifest):
+    spec_dict["host_controls"] = True
+    spec = sp.load(write_spec(spec_dict), manifest)
+    assert spec.host_controls == {
+        "method_cpus": "0-7,16-23",
+        "harness_cpus": "8-15,24-31",
+        "require_cpufreq": True,
+        "settle_seconds": 5.0,
+        "warm_prepared": False,
+    }
+    assert spec.method_cpuset == "0-7,16-23"
+    assert spec.harness_cpuset == "8-15,24-31"
+
+
+def test_host_controls_take_overrides_and_canonicalise_the_cpu_lists(
+    write_spec, spec_dict, manifest
+):
+    spec_dict["host_controls"] = {
+        "method_cpus": "16-23,0-7",
+        "settle_seconds": 2,
+        "warm_prepared": True,
+    }
+    spec = sp.load(write_spec(spec_dict), manifest)
+    assert spec.method_cpuset == "0-7,16-23"
+    assert spec.host_controls["settle_seconds"] == 2.0
+    assert spec.host_controls["warm_prepared"] is True
+    assert spec.host_controls["require_cpufreq"] is True
+
+
+@pytest.mark.parametrize("value", [False, {"enabled": False}, {"enabled": False, "settle_seconds": 1}])
+def test_host_controls_can_be_switched_off_explicitly(write_spec, spec_dict, manifest, value):
+    spec_dict["host_controls"] = value
+    assert sp.load(write_spec(spec_dict), manifest).host_controls is None
+
+
+@pytest.mark.parametrize(
+    "value, message",
+    [
+        ({"method_cpu": "0-7"}, "unknown key"),
+        ({"method_cpus": "0-8", "harness_cpus": "8-15"}, "overlap on 8"),
+        ({"method_cpus": "zero"}, "method_cpus"),
+        ({"settle_seconds": -1}, "negative"),
+        ({"settle_seconds": "soon"}, "number"),
+        ({"require_cpufreq": "yes"}, "true or false"),
+        ({"enabled": "no"}, "true or false"),
+        ("0-7", "mapping"),
+    ],
+)
+def test_bad_host_controls_are_refused(write_spec, spec_dict, manifest, value, message):
+    spec_dict["host_controls"] = value
+    with pytest.raises(sp.SpecError, match=message):
+        sp.load(write_spec(spec_dict), manifest)
+
+
+def test_require_quiet_gpu_must_be_a_boolean(write_spec, spec_dict, manifest):
+    spec_dict["require_quiet_gpu"] = True
+    assert sp.load(write_spec(spec_dict), manifest).require_quiet_gpu is True
+    spec_dict["require_quiet_gpu"] = "yes"
+    with pytest.raises(sp.SpecError, match="require_quiet_gpu"):
+        sp.load(write_spec(spec_dict), manifest)

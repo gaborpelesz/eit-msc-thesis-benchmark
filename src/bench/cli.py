@@ -17,6 +17,7 @@ import json
 import signal
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -373,6 +374,53 @@ def _interrupted():
     return _STOP["requested"]
 
 
+# Seconds to wait before the one re-check of R-ENV-02 between runs. On
+# 2026-11-05 a dimensioning campaign stopped on an unverifiable clock state
+# that had cleared when it was looked at; the cause was not logged.
+GPU_RECHECK_DELAY_S = 30
+
+
+def _gpu_state_before_run(gpu_index, key, check=None, delay_s=None, sleep=time.sleep):
+    """R-ENV-02 before a run, with one re-check after `delay_s` seconds.
+
+    A failed first check is printed with its evidence. If the re-check passes,
+    the run proceeds and its record keeps the failed check under
+    `evidence["recheck"]`, so the transient is disclosed, not hidden; if it
+    fails too, the caller stops the campaign as before. The wait ends early
+    when a stop is requested.
+    """
+    check = check or fp.check_gpu_state
+    delay_s = GPU_RECHECK_DELAY_S if delay_s is None else delay_s
+    problems, evidence = check(gpu_index)
+    if not problems:
+        return problems, evidence
+    print(
+        f"recheck  {key}: the GPU state check failed; checking again in {delay_s}s:",
+        file=sys.stderr,
+    )
+    for problem in problems:
+        print(f"  - {problem}", file=sys.stderr)
+    print(json.dumps(evidence, indent=2, sort_keys=True, default=str), file=sys.stderr)
+    waited = 0.0
+    while waited < delay_s and not _interrupted():
+        step = min(1.0, delay_s - waited)
+        sleep(step)
+        waited += step
+    if _interrupted():
+        return problems, evidence
+    second_problems, second_evidence = check(gpu_index)
+    if second_problems:
+        return second_problems, second_evidence
+    print(f"recheck  {key}: passed after {delay_s}s", file=sys.stderr, flush=True)
+    second_evidence = dict(second_evidence)
+    second_evidence["recheck"] = {
+        "delay_s": delay_s,
+        "first_problems": problems,
+        "first_evidence": evidence,
+    }
+    return second_problems, second_evidence
+
+
 def _install_stop_handlers():
     """R-RES-01: the first signal pauses between runs, the second aborts.
 
@@ -505,11 +553,14 @@ def cmd_run(args):
             continue
         # R-ENV-02 is a precondition of every run, not only of the campaign:
         # a clock lock can be lost between runs.
-        problems, evidence = fp.check_gpu_state(spec.gpu_index)
+        problems, evidence = _gpu_state_before_run(spec.gpu_index, run.key)
+        if _interrupted():
+            return 130
         if problems:
             print(f"stop before {run.key}: the GPU left its measurement state:", file=sys.stderr)
             for problem in problems:
                 print(f"  - {problem}", file=sys.stderr)
+            print(json.dumps(evidence, indent=2, sort_keys=True, default=str), file=sys.stderr)
             return 1
         # R-ENV-08, R-ENV-10, and R-ENV-06 for the host-side fields, which can
         # change between runs without a reboot.

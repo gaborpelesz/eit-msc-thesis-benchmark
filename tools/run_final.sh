@@ -5,8 +5,6 @@
 #
 #   tools/run_final.sh [FIRST] [LAST]        # default 1 5
 #
-# PREFIX=final tools/run_final.sh 1 1 runs the withdrawn three-width specs.
-#
 # Each block is a complete campaign; `bench run` resumes a block that was
 # interrupted, so re-running this script with the same FIRST continues where it
 # stopped. The script stops at the first block `bench run` refuses or that is
@@ -21,7 +19,7 @@ set -euo pipefail
 
 first=${1:-1}
 last=${2:-5}
-prefix=${PREFIX:-final-author}
+prefix=final-author
 here=$(cd "$(dirname "$0")/.." && pwd)
 logs="$here/../.data/bench/logs"
 mkdir -p "$logs"

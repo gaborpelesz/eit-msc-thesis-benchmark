@@ -14,7 +14,7 @@
 # Provenance: ACMH, ACMM, ACMP, ACMMP, MP-MVS, HPM-MVS, HPM-MVS++, APD-MVS,
 # DPE-MVS published-reference; CUMVS third-party-optimization (Fixstars), never
 # the author's. Quorum MVS (own) is not included. Configuration `author` only
-# (D35). Host and clock as the dimensioning runs (D36, 2317 MHz), quiet,
+# (D35). Host and clock as dimensioning.yaml (D36, 2317 MHz), quiet,
 # headless card. Timeout 12 h (DPE-MVS facade projects to about 7-8 h).
 # Failures (OOM, timeout) are results (R-FAIL-01); HPM-MVS++ runs every cell.
 

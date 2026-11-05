@@ -1,5 +1,5 @@
 # Dimensioning (Kalibera & Jones, ISMM 2013, steps 2-3). Ten methods x three
-# ETH3D training scenes (pipes, meadow, office) at 1600 px x 15 repeats, all
+# ETH3D training scenes (pipes, meadow, office) at 3200 px x 15 repeats, all
 # 450 runs in one shuffle so that methods and scenes interleave and drift
 # spreads evenly. From these: whether repeats are independent and identically
 # distributed (run sequence, lag and autocorrelation), each method's run-to-run
@@ -18,7 +18,7 @@ image: mvs-bench:sm120-q3
 
 methods: [ACMH, ACMM, ACMP, ACMMP, MP-MVS, HPM-MVS, HPM-MVS_plusplus, APD-MVS, DPE-MVS, CUMVS]
 scenes: [pipes, meadow, office]
-widths: [1600]
+widths: [3200]
 configurations: [author]
 repeats: 15
 order_seed: 20261105

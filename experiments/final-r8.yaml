@@ -1,0 +1,70 @@
+# Final campaign, block 8 of 8 (vault benchmarking/final-campaign.md).
+#
+# The thesis measurement: ten methods x thirteen ETH3D training scenes x
+# {1600, 3200, native} x one repeat. Eight such blocks, final-r1 .. final-r8,
+# give n = 8 per cell (methodology, n_b = 8). Each block is its own campaign
+# with its own shuffle and is complete on its own, so the design stays balanced
+# whenever the run stops. The eight files differ only in `campaign`,
+# `first_repeat` and `order_seed`. Blocks of one cell are pooled only from
+# the same machine (one hardware fingerprint).
+#
+# native: each scene's original ETH3D images (6172-6223 px), neither rescaled
+# nor re-encoded; 1600 and 3200 are prepared by eth3d/prepare_scene.py
+# (Hamming, JPEG q100 4:4:4).
+#
+# Provenance: ACMH, ACMM, ACMP, ACMMP, MP-MVS, HPM-MVS, HPM-MVS++, APD-MVS,
+# DPE-MVS published-reference; CUMVS third-party-optimization (Fixstars), never
+# the author's. Quorum MVS (own) is not part of the final campaign (author,
+# 2026-11-04). Configuration `author` only (D35). Host and clock as the
+# dimensioning runs (D36, 2317 MHz), plus a quiet, headless card.
+#
+# Timeout 12 h (author, 2026-11-04): DPE-MVS facade projects to about 6.2 h at
+# native. Failures (OOM, timeout) are results (R-FAIL-01); HPM-MVS++ runs every
+# cell and its failures are reported.
+
+version: 1
+campaign: final-r8
+image: mvs-bench:sm120-q3
+
+methods: [ACMH, ACMM, ACMP, ACMMP, MP-MVS, HPM-MVS, HPM-MVS_plusplus, APD-MVS, DPE-MVS, CUMVS]
+scenes: [courtyard, delivery_area, electro, facade, kicker, meadow, office, pipes, playground, relief, relief_2, terrace, terrains]
+widths: [1600, 3200, native]
+configurations: [author]
+repeats: 1
+first_repeat: 8
+order_seed: 20261108
+
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+method_env_by_method:
+  CUMVS:
+    MVS_BENCH_SYNC: "1"     # as in every earlier CUMVS run (R-TIM-08)
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false
+require_quiet_gpu: true     # methodology: no other process on the benchmark GPU
+
+timeout_seconds: 43200
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "1"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

@@ -310,7 +310,7 @@ def _run_from_key(key):
     if len(parts) != 5 or not parts[2].startswith("w") or not parts[4].startswith("r"):
         raise sp.SpecError(f"not a run key: {key!r} (expected method__scene__wW__config__rN)")
     method, scene, width, configuration, repeat = parts
-    return sp.Run(method, scene, int(width[1:]), configuration, int(repeat[1:]))
+    return sp.Run(method, scene, sp.parse_width(width[1:]), configuration, int(repeat[1:]))
 
 
 def cmd_visualize(args):

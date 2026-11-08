@@ -3,6 +3,12 @@
 R-MEM-02, R-MEM-03, R-MEM-04, R-PWR-01, R-PWR-02, R-IO-01, R-IO-02,
 R-RUN-06, R-STO-04.
 
+The CPU clock is sampled too: boost is on by policy (R-ENV-07 gates governor,
+EPP and boost, not the frequency), so the CPU frequency the method ran at varies
+and is recorded rather than assumed. It is the mean, minimum and maximum of
+`scaling_cur_freq` over the method's CPUs (all CPUs when no cpuset is given);
+reading sixteen of them costs about 0.07 ms per tick here.
+
 The sampler runs in the harness process on the host, outside the container, so
 it survives the measured process and keeps the last readings before an OOM. It
 attributes samples to the measured process tree, found from the container's
@@ -45,9 +51,41 @@ COLUMNS = (
     "gpu_temp_c",
     "gpu_sm_clock_mhz",
     "gpu_mem_clock_mhz",
+    "cpu_freq_mean_mhz",
+    "cpu_freq_min_mhz",
+    "cpu_freq_max_mhz",
     "io_read_bytes",
     "io_write_bytes",
 )
+
+
+CPUFREQ_ROOT = Path("/sys/devices/system/cpu")
+
+
+def cpufreq_paths(cpus=None, root=CPUFREQ_ROOT):
+    """The `scaling_cur_freq` files of the given CPUs (all CPUs when None)."""
+    paths = sorted(
+        (int(p.parent.parent.name[3:]), p)
+        for p in Path(root).glob("cpu[0-9]*/cpufreq/scaling_cur_freq")
+    )
+    return [p for cpu, p in paths if cpus is None or cpu in cpus]
+
+
+def _cpufreq_sample(paths):
+    """{mean, min, max} in MHz over the readable files, or {} when none is."""
+    values = []
+    for path in paths:
+        try:
+            values.append(int(path.read_text()) / 1000.0)
+        except (OSError, ValueError):
+            continue
+    if not values:
+        return {}
+    return {
+        "cpu_freq_mean_mhz": sum(values) / len(values),
+        "cpu_freq_min_mhz": min(values),
+        "cpu_freq_max_mhz": max(values),
+    }
 
 
 # The measured process runs as root inside the container, so `/proc/<pid>/io`
@@ -112,6 +150,7 @@ class Sampler(threading.Thread):
         interval_s=DEFAULT_INTERVAL_S,
         collect_uss=True,
         tree_refresh_s=1.0,
+        cpus=None,
     ):
         super().__init__(daemon=True)
         self.gpu_index = gpu_index
@@ -137,6 +176,8 @@ class Sampler(threading.Thread):
         self._tree_refreshed = 0.0
         self._t0 = None
         self.cpu_affinity = None
+        self.cpufreq_cpus = sorted(cpus) if cpus is not None else None
+        self._cpufreq = cpufreq_paths(cpus)
 
     def set_root_pid(self, pid):
         """The container's host PID; the measured tree is rooted at it."""
@@ -319,6 +360,7 @@ class Sampler(threading.Thread):
                 "io_write_bytes": writes,
             }
             row.update(self._gpu_sample(pids))
+            row.update(_cpufreq_sample(self._cpufreq))
             if row["interval_ms"] is not None and row["interval_ms"] > 1.5 * self.interval_s * 1000:
                 row["late"] = True
                 self.late_samples += 1
@@ -370,6 +412,9 @@ class Sampler(threading.Thread):
                 ("gpu_temp_c", pa.int32()),
                 ("gpu_sm_clock_mhz", pa.int32()),
                 ("gpu_mem_clock_mhz", pa.int32()),
+                ("cpu_freq_mean_mhz", pa.float64()),
+                ("cpu_freq_min_mhz", pa.float64()),
+                ("cpu_freq_max_mhz", pa.float64()),
                 ("io_read_bytes", pa.int64()),
                 ("io_write_bytes", pa.int64()),
             ]
@@ -405,6 +450,8 @@ class Sampler(threading.Thread):
             energy += 0.5 * (p0 + p1) * (times[i] - times[i - 1]) / 1e9
             seen = True
 
+        freq = [v for v in self._rows["cpu_freq_mean_mhz"] if v is not None]
+
         device_peak = peak("gpu_mem_proc_bytes")
         if device_peak is None:
             device_peak = peak("gpu_mem_device_bytes")
@@ -429,6 +476,8 @@ class Sampler(threading.Thread):
                 else None
             ),
             "energy_j": energy if seen else None,
+            "mean_cpu_freq_mhz": sum(freq) / len(freq) if freq else None,
+            "cpufreq_cpus": self.cpufreq_cpus,
             "io_read_bytes": peak("io_read_bytes"),
             "io_write_bytes": peak("io_write_bytes"),
             "io_attribution": self.io_attribution,

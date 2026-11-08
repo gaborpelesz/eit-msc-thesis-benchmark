@@ -97,3 +97,29 @@ def test_the_cgroup_is_preferred_over_per_process_counters(tmp_path, monkeypatch
     summary = sampler.summary()
     assert (summary["io_read_bytes"], summary["io_write_bytes"]) == (7, 11)
     assert summary["io_attribution"] == "cgroup"
+
+
+def test_sampler_records_cpu_frequency_of_the_given_cpus(tmp_path):
+    for cpu, khz in ((0, 3000000), (1, 5000000), (2, 9000000)):
+        d = tmp_path / f"cpu{cpu}" / "cpufreq"
+        d.mkdir(parents=True)
+        (d / "scaling_cur_freq").write_text(f"{khz}\n")
+    paths = smp.cpufreq_paths({0, 1}, root=tmp_path)
+    assert [p.parent.parent.name for p in paths] == ["cpu0", "cpu1"]
+    assert smp._cpufreq_sample(paths) == {
+        "cpu_freq_mean_mhz": 4000.0, "cpu_freq_min_mhz": 3000.0, "cpu_freq_max_mhz": 5000.0,
+    }
+    assert smp._cpufreq_sample([tmp_path / "missing"]) == {}
+
+
+def test_sampler_summary_carries_mean_cpu_frequency():
+    sampler = smp.Sampler(interval_s=0.02, cpus={0})
+    sampler.start()
+    time.sleep(0.1)
+    sampler.stop()
+    sampler.join(timeout=5)
+    summary = sampler.summary()
+    assert summary["cpufreq_cpus"] == [0]
+    if smp.cpufreq_paths({0}):
+        assert summary["mean_cpu_freq_mhz"] > 0
+        assert sampler.column("cpu_freq_max_mhz")[0] >= sampler.column("cpu_freq_min_mhz")[0]

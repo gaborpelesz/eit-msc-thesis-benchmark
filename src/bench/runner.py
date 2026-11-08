@@ -624,7 +624,11 @@ def execute(
         )
     result["loadavg_at_measured_start"] = host.loadavg()
 
-    sampler = smp.Sampler(gpu_index=spec.gpu_index, interval_s=sample_interval_s)
+    sampler = smp.Sampler(
+        gpu_index=spec.gpu_index,
+        interval_s=sample_interval_s,
+        cpus=host.parse_cpulist(spec.method_cpuset) if spec.method_cpuset else None,
+    )
     stdout_log = open(tmp_dir / "stdout.log", "wb")
     stderr_log = open(tmp_dir / "stderr.log", "wb")
     timed_out = False

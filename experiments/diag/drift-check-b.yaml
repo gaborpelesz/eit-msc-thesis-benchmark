@@ -1,0 +1,56 @@
+# Diagnostic, not a thesis measurement (vault ledger C-RES-528): which host-side
+# factor made the dimensioning run's wall times drift upward in its second half.
+# This is block 2 of 3: the same, with the author's external processes stopped.
+#
+# Office at 3200 px, the scene where the drift was largest: ACMM, ACMP, ACMMP
+# and MP-MVS (host-heavy, drifted +2 to +5 %) and CUMVS (GPU-bound, drifted
+# slightly down) as a control; 5 repeats each, 25 runs, about 1.5 h. Same
+# platform as dimensioning.yaml. Run with tools/cpu_monitor.py logging CPU
+# clocks, temperature and the top CPU consumers alongside. Compare each block's
+# medians with the dimensioning run's first 20 h and its last 12 h.
+
+version: 1
+campaign: drift-check-b
+image: mvs-bench:sm120-q3
+
+methods: [ACMM, ACMP, ACMMP, MP-MVS, CUMVS]
+scenes: [office]
+widths: [3200]
+configurations: [author]
+repeats: 5
+order_seed: 20261108
+
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+method_env_by_method:
+  CUMVS:
+    MVS_BENCH_SYNC: "1"     # R-TIM-08
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false
+require_quiet_gpu: true     # methodology: no other process on the benchmark GPU
+
+timeout_seconds: 21600
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "1"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

@@ -123,3 +123,37 @@ def test_sampler_summary_carries_mean_cpu_frequency():
     if smp.cpufreq_paths({0}):
         assert summary["mean_cpu_freq_mhz"] > 0
         assert sampler.column("cpu_freq_max_mhz")[0] >= sampler.column("cpu_freq_min_mhz")[0]
+
+
+def test_sampler_records_k10temp_sensors(tmp_path):
+    other = tmp_path / "hwmon0"
+    other.mkdir()
+    (other / "name").write_text("nvme\n")
+    (other / "temp1_label").write_text("Composite\n")
+    (other / "temp1_input").write_text("40000\n")
+    k10 = tmp_path / "hwmon1"
+    k10.mkdir()
+    (k10 / "name").write_text("k10temp\n")
+    for n, label, milli in ((1, "Tctl", 61250), (3, "Tccd1", 55500), (4, "Tccd2", 44000)):
+        (k10 / f"temp{n}_label").write_text(f"{label}\n")
+        (k10 / f"temp{n}_input").write_text(f"{milli}\n")
+    paths = smp.cputemp_paths(root=tmp_path)
+    assert sorted(paths) == ["cpu_tccd1_c", "cpu_tccd2_c", "cpu_tctl_c"]
+    assert smp._cputemp_sample(paths) == {
+        "cpu_tctl_c": 61.25, "cpu_tccd1_c": 55.5, "cpu_tccd2_c": 44.0,
+    }
+    assert smp.cputemp_paths(root=tmp_path / "missing") == {}
+
+
+def test_sampler_summary_carries_busy_core_clock_and_cpu_temperature():
+    sampler = smp.Sampler(interval_s=0.02, cpus={0})
+    sampler.start()
+    time.sleep(0.1)
+    sampler.stop()
+    sampler.join(timeout=5)
+    summary = sampler.summary()
+    assert "mean_cpu_freq_max_mhz" in summary and "peak_cpu_tctl_c" in summary
+    if smp.cpufreq_paths({0}):
+        assert summary["mean_cpu_freq_max_mhz"] >= summary["mean_cpu_freq_mhz"]
+    if "cpu_tctl_c" in smp.cputemp_paths():
+        assert 0 < summary["peak_cpu_tctl_c"] < 120

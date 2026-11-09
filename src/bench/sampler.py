@@ -7,7 +7,16 @@ The CPU clock is sampled too: boost is on by policy (R-ENV-07 gates governor,
 EPP and boost, not the frequency), so the CPU frequency the method ran at varies
 and is recorded rather than assumed. It is the mean, minimum and maximum of
 `scaling_cur_freq` over the method's CPUs (all CPUs when no cpuset is given);
-reading sixteen of them costs about 0.07 ms per tick here.
+reading sixteen of them costs about 0.07 ms per tick here. The run summary
+carries both the mean of the per-sample means and the mean of the per-sample
+maxima: the first is dominated by the idle clock floor, which the board firmware
+sets (2982 MHz on gabor-dev0, 624 MHz on the second machine, 2026-11-09), so
+only the second, the clock of the busiest method CPU, compares across machines.
+
+The CPU temperature is sampled from the `k10temp` driver: Tctl (the control
+temperature the boost algorithm acts on) and the per-CCD Tccd1 and Tccd2, in
+degrees C. They show whether a drop in the CPU clock is thermal. Columns are
+empty on a host without `k10temp`.
 
 The sampler runs in the harness process on the host, outside the container, so
 it survives the measured process and keeps the last readings before an OOM. It
@@ -54,6 +63,9 @@ COLUMNS = (
     "cpu_freq_mean_mhz",
     "cpu_freq_min_mhz",
     "cpu_freq_max_mhz",
+    "cpu_tctl_c",
+    "cpu_tccd1_c",
+    "cpu_tccd2_c",
     "io_read_bytes",
     "io_write_bytes",
 )
@@ -86,6 +98,43 @@ def _cpufreq_sample(paths):
         "cpu_freq_min_mhz": min(values),
         "cpu_freq_max_mhz": max(values),
     }
+
+
+HWMON_ROOT = Path("/sys/class/hwmon")
+
+# k10temp label -> telemetry column
+CPUTEMP_LABELS = {"Tctl": "cpu_tctl_c", "Tccd1": "cpu_tccd1_c", "Tccd2": "cpu_tccd2_c"}
+
+
+def cputemp_paths(root=HWMON_ROOT):
+    """{column: temp*_input path} of the `k10temp` sensors; {} without k10temp."""
+    paths = {}
+    for hwmon in sorted(Path(root).glob("hwmon*")):
+        try:
+            if (hwmon / "name").read_text().strip() != "k10temp":
+                continue
+        except OSError:
+            continue
+        for label in sorted(hwmon.glob("temp*_label")):
+            try:
+                column = CPUTEMP_LABELS.get(label.read_text().strip())
+            except OSError:
+                continue
+            if column:
+                paths[column] = label.with_name(label.name.replace("_label", "_input"))
+        break
+    return paths
+
+
+def _cputemp_sample(paths):
+    """{column: degrees C} over the readable sensors."""
+    out = {}
+    for column, path in paths.items():
+        try:
+            out[column] = int(path.read_text()) / 1000.0
+        except (OSError, ValueError):
+            continue
+    return out
 
 
 # The measured process runs as root inside the container, so `/proc/<pid>/io`
@@ -178,6 +227,7 @@ class Sampler(threading.Thread):
         self.cpu_affinity = None
         self.cpufreq_cpus = sorted(cpus) if cpus is not None else None
         self._cpufreq = cpufreq_paths(cpus)
+        self._cputemp = cputemp_paths()
 
     def set_root_pid(self, pid):
         """The container's host PID; the measured tree is rooted at it."""
@@ -361,6 +411,7 @@ class Sampler(threading.Thread):
             }
             row.update(self._gpu_sample(pids))
             row.update(_cpufreq_sample(self._cpufreq))
+            row.update(_cputemp_sample(self._cputemp))
             if row["interval_ms"] is not None and row["interval_ms"] > 1.5 * self.interval_s * 1000:
                 row["late"] = True
                 self.late_samples += 1
@@ -415,6 +466,9 @@ class Sampler(threading.Thread):
                 ("cpu_freq_mean_mhz", pa.float64()),
                 ("cpu_freq_min_mhz", pa.float64()),
                 ("cpu_freq_max_mhz", pa.float64()),
+                ("cpu_tctl_c", pa.float64()),
+                ("cpu_tccd1_c", pa.float64()),
+                ("cpu_tccd2_c", pa.float64()),
                 ("io_read_bytes", pa.int64()),
                 ("io_write_bytes", pa.int64()),
             ]
@@ -451,6 +505,7 @@ class Sampler(threading.Thread):
             seen = True
 
         freq = [v for v in self._rows["cpu_freq_mean_mhz"] if v is not None]
+        freq_max = [v for v in self._rows["cpu_freq_max_mhz"] if v is not None]
 
         device_peak = peak("gpu_mem_proc_bytes")
         if device_peak is None:
@@ -477,7 +532,12 @@ class Sampler(threading.Thread):
             ),
             "energy_j": energy if seen else None,
             "mean_cpu_freq_mhz": sum(freq) / len(freq) if freq else None,
+            "mean_cpu_freq_max_mhz": sum(freq_max) / len(freq_max) if freq_max else None,
             "cpufreq_cpus": self.cpufreq_cpus,
+            "peak_cpu_tctl_c": peak("cpu_tctl_c"),
+            "peak_cpu_tccd1_c": peak("cpu_tccd1_c"),
+            "peak_cpu_tccd2_c": peak("cpu_tccd2_c"),
+            "cputemp_sensors": sorted(self._cputemp),
             "io_read_bytes": peak("io_read_bytes"),
             "io_write_bytes": peak("io_write_bytes"),
             "io_attribution": self.io_attribution,

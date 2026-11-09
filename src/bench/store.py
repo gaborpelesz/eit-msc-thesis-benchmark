@@ -410,6 +410,8 @@ def build_record(spec, manifest, entry, run, result, fingerprint, deviations, re
         "mean_gpu_power_w": telemetry.get("mean_gpu_power_w"),
         "peak_gpu_temp_c": telemetry.get("peak_gpu_temp_c"),
         "mean_cpu_freq_mhz": telemetry.get("mean_cpu_freq_mhz"),
+        "mean_cpu_freq_max_mhz": telemetry.get("mean_cpu_freq_max_mhz"),
+        "peak_cpu_tctl_c": telemetry.get("peak_cpu_tctl_c"),
         "io_read_bytes": telemetry.get("io_read_bytes"),
         "io_write_bytes": telemetry.get("io_write_bytes"),
         "io_attribution": telemetry.get("io_attribution"),

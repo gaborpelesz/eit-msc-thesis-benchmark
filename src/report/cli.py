@@ -5,7 +5,7 @@
     uv run python -m report summary CAMPAIGN_DIR
     uv run python -m report coverage CAMPAIGN_DIR [CAMPAIGN_DIR ...]
                                     [--out DIR] [--manifest PATH]
-    uv run python -m report dimensioning [CAMPAIGN_DIR] [--out PATH]
+    uv run python -m report dimensioning [CAMPAIGN_DIR] --host NAME [--out PATH]
 
 `render` writes, per campaign, into `thesis/generated/`:
 
@@ -28,8 +28,8 @@ The figures exist as pgfplots only; they have no Typst counterpart yet.
 `dimensioning` writes the dimensioning run's per-run table (default campaign
 `.data/bench/results/dimensioning`):
 
-    dimensioning/data/runs.csv   one row per run; input of the dimensioning
-                                 figure's script
+    dimensioning/data/runs-<host>.csv   one row per run; input of the
+                                        dimensioning figure's script
 
 `summary` prints the same aggregates as text, for checking a campaign without
 touching the manuscript tree.
@@ -138,7 +138,7 @@ def cmd_coverage(args):
 def cmd_dimensioning(args):
     root = mf.repo_root(Path(args.manifest).parent)
     campaign_dir = Path(args.campaign_dir or root / ".data/bench/results" / dm.CAMPAIGN)
-    out_path = Path(args.out) if args.out else root / dm.OUT
+    out_path = Path(args.out) if args.out else root / dm.OUT.format(host=args.host)
     path, table = dm.write(campaign_dir, out_path)
     counts = {}
     for r in table:
@@ -224,10 +224,13 @@ def main(argv=None):
 
     dimensioning_parser = subparsers.add_parser(
         "dimensioning",
-        help="write the dimensioning run's runs.csv into thesis/generated/dimensioning/data/",
+        help="write the dimensioning run's runs-<host>.csv into thesis/generated/dimensioning/data/",
     )
     dimensioning_parser.add_argument(
         "campaign_dir", nargs="?", help="default: .data/bench/results/dimensioning"
+    )
+    dimensioning_parser.add_argument(
+        "--host", required=True, help="short name of the machine the campaign ran on (dev0, dev2)"
     )
     dimensioning_parser.add_argument("--out", help=f"output file (default: {dm.OUT})")
 

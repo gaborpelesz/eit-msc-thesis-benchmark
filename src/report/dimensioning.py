@@ -1,12 +1,14 @@
 """The dimensioning run's per-run table for the manuscript.
 
-    uv run python -m report dimensioning [CAMPAIGN_DIR] [--out PATH]
+    uv run python -m report dimensioning [CAMPAIGN_DIR] --host NAME [--out PATH]
 
 Reads `run.json` of every finished run in the `dimensioning` campaign (all
 statuses, so failures stay visible) and writes one CSV row per run to
-`thesis/generated/dimensioning/data/runs.csv`, which
+`thesis/generated/dimensioning/data/runs-<host>.csv`, which
 `thesis/generated/dimensioning/scripts/dimensioning_run_statistics.py` turns
-into the dimensioning figure. Rows are ordered by start time. The store is
+into the dimensioning figure. `<host>` is the short name of the machine the
+campaign ran on (dev0, dev2): the dimensioning run was made on two machines and
+the file name keeps them apart. Rows are ordered by start time. The store is
 only read.
 """
 
@@ -19,7 +21,7 @@ from bench import store as st
 from .load import ReportError
 
 CAMPAIGN = "dimensioning"
-OUT = "thesis/generated/dimensioning/data/runs.csv"
+OUT = "thesis/generated/dimensioning/data/runs-{host}.csv"
 
 FIELDS = [
     "arm", "campaign", "run_key", "method", "scene", "width", "repeat", "status",

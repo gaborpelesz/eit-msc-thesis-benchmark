@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the final campaign's one-repeat blocks in order,
 # final-author-r<FIRST> .. final-author-r<LAST> (vault
-# benchmarking/final-campaign.md, D37). Usage, from benchmark/:
+# benchmarking/final-campaign.md, D38). Usage, from benchmark/:
 #
 #   tools/run_final.sh [FIRST] [LAST]        # default 1 5
 #

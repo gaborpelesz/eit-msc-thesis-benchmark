@@ -1597,8 +1597,21 @@ methods:
     paper: null
     source_subdir: .
     executable: build/samples/app_patch_match_mvs
+    # The binary's own cap on the larger image side (--max-image-size, default
+    # 3200; one uniform scale per image, INTER_AREA, the intrinsics scaled with
+    # it: samples/io.cpp), by run width. Its campaigns (m8-*) mount the
+    # ORIGINAL ETH3D images at every width (`dataset_layout.scene_dir:
+    # "{scene}"`), never the prepared `{scene}_3200` copies, so width 3200
+    # means "originals, capped to 3200 px in the binary", the mechanism the
+    # eight capped methods use at width native, and width native (0) means
+    # "originals at full size": 8192 is above every ETH3D image (largest
+    # 6223 x 4148), so nothing is rescaled. A width the entry gives no value
+    # for renders empty and the runner refuses the run.
+    width_params:
+      max_image_size: {0: 8192, 3200: 3200}
     invocation: ["{executable}", "{dataset_dir}",
                  "--output-directory={output_dir}",
+                 "--max-image-size={max_image_size}",
                  "--apd"]
     converter: null
     initializer: build/samples/app_initialize_ETH3D
@@ -1660,6 +1673,22 @@ methods:
           the measured region, as every converter is.
         reversible: no
         affects: none
+      - class: interface
+        description: >-
+          --max-image-size by run width, from `width_params`: 3200 at width
+          3200 and 8192 at width native. Both widths read the ORIGINAL ETH3D
+          images (the m8-* specs set `dataset_layout.scene_dir: "{scene}"`), so
+          at width 3200 the binary downscales the originals itself (larger side
+          to 3200 px, INTER_AREA, intrinsics scaled), the same in-binary cap the
+          eight capped methods apply at width native; it does not read the
+          prepared `{scene}_3200` copies (HAMMING, JPEG q100) that the
+          campaign-01/02 and dimensioning rows at width 3200 read. At width
+          native, 8192 exceeds every ETH3D image, so nothing is rescaled; the
+          binary's default (3200) would otherwise cap it. Every run record
+          shows both in `command`: the image mounts under `<dataset_root>/<scene>/`
+          and the --max-image-size value.
+        reversible: no
+        affects: timing,memory,quality
       - class: normalization
         description: >-
           R-EXP-11 (debug artefact output off) needs no action for this method:

@@ -1625,27 +1625,64 @@ methods:
       REFINE_ITER: geometric
     known_limitations:
       - >-
-        Hard requirement, enforced at 1ecaf34: every image the view sets
-        reference must have one size
-        (modules/cuda_multi_view_stereo/src/cuda_multi_view_stereo.cpp:591-598
-        and modules/cuda_multi_view_stereo/src/apd/run.cpp:240-241), as
-        APD-MVS's CheckImages requires. Unlike APD-MVS, whose shipped converter
-        zero-pads every image to the scene maximum
-        (APD-MVS/colmap2mvsnet.py:450-469), this method reads the images
-        through CUMVS's initializer and pads nothing at 1ecaf34, so it cannot
-        run the six mixed-size scenes (courtyard, electro, facade, playground,
-        terrace, terrains) until padding is added in its repository (M8.1).
+        Mixed image sizes are padded in the binary at b5e2d55. APD-MVS's
+        core needs every image the view sets reference to have one size (its
+        CheckImages, kept at modules/cuda_multi_view_stereo/src/apd/run.cpp:240-241),
+        hence `requires_equal_image_sizes: true`; the binary supplies that
+        size itself. After the decode and the per-image rescale to
+        --max-image-size (one uniform scale per image, samples/io.cpp:29-43
+        and 125-130), each active view's image is zero-padded at the bottom
+        and right to the largest width and the largest height over the
+        active views, with K unchanged
+        (modules/cuda_multi_view_stereo/src/cuda_multi_view_stereo.cpp:592-620).
+        This is what APD-MVS's shipped converter does to the scene maximum
+        (APD-MVS/colmap2mvsnet.py:450-469), except that the size is that of
+        the images after the cap and over the active views only. An image
+        that already has that size is passed on without a copy, so scenes
+        whose images have one size compute as before; the six mixed-size
+        scenes (courtyard, electro, facade, playground, terrace, terrains)
+        run at both widths.
       - >-
-        GPU and host memory grow with the number of images: each view's image
-        array of the current scale (8-bit at native) and each view's float
-        depth array stay on the device for the run
-        (modules/cuda_multi_view_stereo/src/apd/APD.cpp:644-738 at 1ecaf34).
-        Measured peaks at native, analysis runs on an RTX 5070 Ti: pipes (14
-        images) 6172 MiB, office (26) 7806 MiB.
+        Checked allocations at b5e2d55: every CUDA allocation and copy of a
+        pass goes through CUDA_SAFE_CALL
+        (modules/cuda_multi_view_stereo/src/apd/APD.h:17-19,
+        modules/cuda_multi_view_stereo/src/apd/APD.cpp:328-355). A failed
+        allocation prints "CUDA error: out of memory
+        (cudaErrorMemoryAllocation)" with the failed call and the free device
+        memory and exits with EXIT_FAILURE, which the runner classifies as
+        `oom_gpu` (benchmark/src/bench/runner.py:52-58 and 452-454). A failed
+        page-locked host allocation (cudaHostAlloc) prints "cannot allocate
+        memory" but also names cudaErrorMemoryAllocation, so it is classified
+        `oom_gpu` as well. Frees are not checked. Before this (1ecaf34) a
+        failed allocation went unchecked and surfaced, if at all, as a later
+        illegal address or as textures that read zeros in a run that ended
+        normally.
+      - >-
+        GPU memory grows with the number of images, up to what the card
+        holds. Each view's image array of the current scale (8-bit at native)
+        and float depth array stay on the device while they fit, and every
+        view's image and depth stay in host memory for the run. Before a pass
+        uploads its views, APD::MakeDeviceRoom
+        (modules/cuda_multi_view_stereo/src/apd/APD.cpp:707-804 at b5e2d55)
+        adds up what the pass still has to allocate (its views' missing
+        copies, its own buffers of about 131 bytes per pixel and a 384 MiB
+        reserve) and compares it with cudaMemGetInfo. Only when that does
+        not fit does it free device copies of views the pass does not use:
+        first depth copies that would be uploaded again anyway, then the
+        least recently used. A later pass that uses a freed view uploads it
+        again from the same host data, so every texture holds the same
+        values. When everything fits nothing is freed, and the only extra
+        work is one cudaMemGetInfo per pass. A pass that is still short after
+        freeing everything it may free fails in a checked allocation
+        (`oom_gpu`). Measured peaks at native, analysis runs: at 1ecaf34 on an
+        RTX 5070 Ti, pipes (14 images) 6172 MiB and office (26) 7806 MiB; at
+        b5e2d55 on an RTX 5070 (12227 MiB), facade (76 images of 25.6 MP)
+        11404 MiB, with 262 image and 298 depth copies freed in 121 of 1216
+        passes.
       - >-
         Randomized: InitRandomStates seeds each thread with clock64(), as
         APD-MVS does (modules/cuda_multi_view_stereo/src/apd/APD.cu:939-964 at
-        1ecaf34). The APD_SEED environment variable replaces that with a fixed
+        b5e2d55). The APD_SEED environment variable replaces that with a fixed
         seed; the harness does not set it, so repeats are independent draws.
       - >-
         Its bench_timer.h is not byte-identical to the header vendored into

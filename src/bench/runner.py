@@ -24,6 +24,7 @@ itself outside the store (R-ART-02).
 
 import os
 import shutil
+import string
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -198,6 +199,15 @@ def debug_output_state(spec, entry):
 
 def resolve_invocation(spec, entry, run):
     values = placeholder_values(spec, entry, run)
+    # A width_params placeholder inside a longer token (`--key={name}`, the
+    # only form an OpenCV CommandLineParser accepts) does not render the whole
+    # token empty when the run's width has no value, so the check below would
+    # pass `--key=` to the method. Refuse those by name as well.
+    unset = {
+        str(name)
+        for name, by_width in (entry.get("width_params") or {}).items()
+        if (by_width or {}).get(run.width) is None
+    }
     argv = []
     tokens = list(entry["invocation"])
     if spec.debug_output == "upstream":
@@ -206,6 +216,12 @@ def resolve_invocation(spec, entry, run):
         # released behaviour of that guard too (methods.yaml, DPE-MVS).
         tokens = [t for t in tokens if t != DEBUG_OUTPUT_FLAG]
     for token in tokens:
+        fields = {f for _, f, _, _ in string.Formatter().parse(token) if f}
+        if fields & unset:
+            raise RunnerError(
+                f"{run.key}: invocation token {token!r} has no value in methods.yaml "
+                "`width_params` for this run's width"
+            )
         rendered = token.format(**values)
         if rendered == "":
             raise RunnerError(

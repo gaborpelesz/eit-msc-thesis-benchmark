@@ -341,6 +341,11 @@ def test_width_params_fill_a_placeholder_by_run_width_and_refuse_a_missing_width
     with pytest.raises(rn.RunnerError, match="no value"):
         rn.resolve_invocation(spec, entry, run)
 
+    # Inside a `--key=value` token too, where the token itself is not empty.
+    entry["invocation"] = ["{executable}", "--levels={levels}"]
+    with pytest.raises(rn.RunnerError, match="no value"):
+        rn.resolve_invocation(spec, entry, run)
+
 
 # --- host controls: where each container runs (R-ENV-07) ------------------------
 

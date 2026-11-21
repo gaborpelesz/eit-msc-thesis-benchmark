@@ -4,6 +4,7 @@
 # benchmarking/final-campaign.md, D38). Usage, from benchmark/:
 #
 #   tools/run_final.sh [FIRST] [LAST]        # default 1 5
+#   PREFIX=m8-author tools/run_final.sh 4 5  # the M8 blocks m8-author-r4..r5
 #
 # Each block is a complete campaign; `bench run` resumes a block that was
 # interrupted, so re-running this script with the same FIRST continues where it
@@ -28,7 +29,7 @@ first=${1:-1}
 last=${2:-5}
 retry_wait=${RETRY_WAIT:-900}
 retries=${RETRIES:-8}
-prefix=final-author
+prefix=${PREFIX:-final-author}
 here=$(cd "$(dirname "$0")/.." && pwd)
 logs="$here/../.data/bench/logs"
 mkdir -p "$logs"

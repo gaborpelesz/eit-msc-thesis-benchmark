@@ -1618,7 +1618,7 @@ methods:
     initializer_invocation: ["{initializer}", "{raw_scene_dir}", "--output-directory={dataset_dir}"]
     output_ply: production-apd-mvs/point_cloud_dense.ply
     requires_equal_image_sizes: true
-    fork_sha: 1ecaf3435fc5018e2b1c1b8f4d408d89ca427ea6
+    fork_sha: b5e2d55814ac288870a408a6d05c0424d1903c0f
     passes:
       FIRST_INIT: init
       REFINE_INIT: refine

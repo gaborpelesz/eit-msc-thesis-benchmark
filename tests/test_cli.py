@@ -94,3 +94,55 @@ def test_spec_error_exits_two(write_spec, spec_dict, capsys):
     spec_dict["methods"] = ["DVP-MVS"]
     assert cli.main(["plan", str(write_spec(spec_dict))]) == 2
     assert "excluded from the campaign" in capsys.readouterr().err
+
+
+def _checks(*outcomes):
+    """A stand-in for fp.check_gpu_state that returns `outcomes` in order."""
+    calls = []
+
+    def check(gpu_index=0):
+        calls.append(gpu_index)
+        return outcomes[len(calls) - 1]
+
+    return check, calls
+
+
+def test_gpu_recheck_not_used_when_the_first_check_passes(capsys):
+    check, calls = _checks(([], {"clocks": "ok"}))
+    problems, evidence = cli._gpu_state_before_run(0, "K", check=check, sleep=lambda s: None)
+    assert problems == [] and evidence == {"clocks": "ok"} and len(calls) == 1
+    assert "recheck" not in capsys.readouterr().err
+
+
+def test_gpu_recheck_passes_and_keeps_the_failed_check_in_the_evidence(capsys):
+    slept = []
+    check, calls = _checks((["not locked"], {"clocks": "busy"}), ([], {"clocks": "ok"}))
+    problems, evidence = cli._gpu_state_before_run(
+        0, "K", check=check, delay_s=30, sleep=slept.append
+    )
+    assert problems == [] and len(calls) == 2 and sum(slept) == 30
+    assert evidence["clocks"] == "ok"
+    assert evidence["recheck"] == {
+        "delay_s": 30,
+        "first_problems": ["not locked"],
+        "first_evidence": {"clocks": "busy"},
+    }
+    err = capsys.readouterr().err
+    assert "not locked" in err and '"busy"' in err and "passed after 30s" in err
+
+
+def test_gpu_recheck_fails_twice_and_returns_the_second_failure():
+    check, calls = _checks((["first"], {"n": 1}), (["second"], {"n": 2}))
+    problems, evidence = cli._gpu_state_before_run(0, "K", check=check, sleep=lambda s: None)
+    assert problems == ["second"] and evidence == {"n": 2} and len(calls) == 2
+
+
+def test_gpu_recheck_wait_ends_on_a_stop_request(monkeypatch):
+    check, calls = _checks((["first"], {"n": 1}), ([], {}))
+    monkeypatch.setitem(cli._STOP, "requested", False)
+
+    def sleep(seconds):
+        cli._STOP["requested"] = True
+
+    problems, _ = cli._gpu_state_before_run(0, "K", check=check, delay_s=30, sleep=sleep)
+    assert problems == ["first"] and len(calls) == 1

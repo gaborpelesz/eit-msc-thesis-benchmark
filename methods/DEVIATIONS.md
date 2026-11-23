@@ -14,22 +14,23 @@ deviations that live in the harness rather than in a fork.
 
 ## Summary
 
-| method           | provenance               | status   | commits | bugfix | build | compat | instrumentation | interface | normalization |
-|------------------|--------------------------|----------|---------|--------|-------|--------|-----------------|-----------|---------------|
-| ACMH             | published-reference      | active   | 8       |        | 3     | 2      | 2               | 1         |               |
-| ACMM             | published-reference      | active   | 7       |        | 3     | 1      | 2               | 1         |               |
-| ACMP             | published-reference      | active   | 8       |        | 3     | 1      | 2               | 1         | 1             |
-| ACMMP            | published-reference      | active   | 9       |        | 3     | 2      | 2               | 1         | 1             |
-| APD-MVS          | published-reference      | active   | 13      |        | 3     | 3      | 2               | 4         | 1             |
-| APDe-MVS         | published-reference      | pending  | 4       |        | 2     | 1      |                 | 1         |               |
-| HPM-MVS          | published-reference      | active   | 13      | 2      | 4     | 4      | 1               | 1         | 1             |
-| HPM-MVS_plusplus | published-reference      | active   | 15      | 3      | 3     | 4      | 2               | 1         | 2             |
-| MP-MVS           | published-reference      | active   | 16      | 2      | 4     | 5      | 2               | 2         | 1             |
-| DPE-MVS          | published-reference      | active   | 10      |        | 3     | 2      | 2               | 2         | 1             |
-| TSAR-MVS         | published-reference      | excluded | 0       |        |       |        |                 |           |               |
-| DVP-MVS          | published-reference      | excluded | 0       |        |       |        |                 |           |               |
-| CUMVS            | third-party-optimization | active   | 3       |        | 1     |        | 1               | 1         |               |
-| quorum-mvs       | own                      | active   | 0       |        |       |        |                 |           |               |
+| method             | provenance               | status   | commits | bugfix | build | compat | instrumentation | interface | normalization |
+|--------------------|--------------------------|----------|---------|--------|-------|--------|-----------------|-----------|---------------|
+| ACMH               | published-reference      | active   | 8       |        | 3     | 2      | 2               | 1         |               |
+| ACMM               | published-reference      | active   | 7       |        | 3     | 1      | 2               | 1         |               |
+| ACMP               | published-reference      | active   | 8       |        | 3     | 1      | 2               | 1         | 1             |
+| ACMMP              | published-reference      | active   | 9       |        | 3     | 2      | 2               | 1         | 1             |
+| APD-MVS            | published-reference      | active   | 13      |        | 3     | 3      | 2               | 4         | 1             |
+| APDe-MVS           | published-reference      | pending  | 4       |        | 2     | 1      |                 | 1         |               |
+| HPM-MVS            | published-reference      | active   | 13      | 2      | 4     | 4      | 1               | 1         | 1             |
+| HPM-MVS_plusplus   | published-reference      | active   | 15      | 3      | 3     | 4      | 2               | 1         | 2             |
+| MP-MVS             | published-reference      | active   | 16      | 2      | 4     | 5      | 2               | 2         | 1             |
+| DPE-MVS            | published-reference      | active   | 10      |        | 3     | 2      | 2               | 2         | 1             |
+| TSAR-MVS           | published-reference      | excluded | 0       |        |       |        |                 |           |               |
+| DVP-MVS            | published-reference      | excluded | 0       |        |       |        |                 |           |               |
+| CUMVS              | third-party-optimization | active   | 3       |        | 1     |        | 1               | 1         |               |
+| quorum-mvs         | own                      | active   | 0       |        |       |        |                 |           |               |
+| production-apd-mvs | own                      | active   | 0       |        |       |        |                 |           |               |
 
 Provenance is load-bearing: `third-party-optimization` is prior art by a
 third party, not the thesis author's work.
@@ -405,6 +406,28 @@ below.
 | interface     | timing,quality        |                            | --levels by width: 4 at 3200 (every number measured before 2026-10-05) and 3 at 1600, from `width_params`. With --size-bound 500 the pyramid of a 1600-wide image halves only to three levels above the floor, so the binary refuses --levels 4 at that width (exit 2 at start-up, quorum-v1-shakedown, 2026-10-05: "--levels 4 but image 0 halves to 3 level(s) above the 500 px floor"). Author, 2026-10-05.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | interface     | none                  |                            | The harness supplies the seed. --seed is a required argument with no default, and the invocation passes the run's repeat index, so the repeats of one (method, scene, width, configuration) are independent draws rather than N re-measurements of one, and re-running the specification reproduces the same seeds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | normalization | none                  |                            | R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts and the run fails if the timed region opens any file for writing. The harness must NOT pass --no-debug-output to it -- the binary rejects unknown flags.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+## production-apd-mvs
+
+- provenance: `own`
+- status: `active`
+- path: `benchmark/methods/production-apd-mvs`
+- upstream: (none; not a fork)
+- upstream_base: (none; not a fork)
+- HEAD: `b5e2d55814ac288870a408a6d05c0424d1903c0f`
+
+No `upstream-base..HEAD` range: this is the author's own method rather
+than a fork, so there is no fork point and no per-commit deviation
+trailers to read. What it deviates from is the harness's own defaults,
+below.
+
+### Harness deviations
+
+| class         | affects               | reversible | description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+|---------------|-----------------------|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| interface     | none                  |            | Preprocessing is the method's own app_initialize_ETH3D (CUMVS's initializer, with the depth range changed to APD-MVS's sparse-point rule), not a colmap2mvsnet converter. It copies no image, so the binary decodes the scene's JPEGs as they are mounted. Excluded from the measured region, as every converter is.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| interface     | timing,memory,quality |            | --max-image-size by run width, from `width_params`: 3200 at width 3200 and 8192 at width native. Both widths read the ORIGINAL ETH3D images (the m8-* specs set `dataset_layout.scene_dir: "{scene}"`), so at width 3200 the binary downscales the originals itself (larger side to 3200 px, INTER_AREA, intrinsics scaled), the same in-binary cap the eight capped methods apply at width native; it does not read the prepared `{scene}_3200` copies (HAMMING, JPEG q100) that the campaign-01/02 and dimensioning rows at width 3200 read. At width native, 8192 exceeds every ETH3D image, so nothing is rescaled; the binary's default (3200) would otherwise cap it. Every run record shows both in `command`: the image mounts under `<dataset_root>/<scene>/` and the --max-image-size value. |
+| normalization | none                  |            | R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts. The harness must NOT pass --no-debug-output to it -- the binary has no such flag.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Deviations that apply to every method
 

@@ -1,13 +1,13 @@
 {
   "dockerfile": {
     "path": "benchmark/Dockerfile",
-    "sha256": "b055869ca0478df4d41b703d55a9f952a7083f1c46c5875e9d77f0b4f32f554b"
+    "sha256": "738f45472dd396e373918b82e101a277fcffdeea0d730fda3cc8071d9d5bab3f"
   },
   "evaluator": {
     "path": "benchmark/eth3d/multi-view-evaluation",
     "sha": "c703dfba4ce3fd91ed740d55bc9b24be8030c4e0"
   },
-  "generated_at": "2026-10-18T22:16:55.148601+00:00",
+  "generated_at": "2026-11-21T17:10:35.942456+00:00",
   "methods": [
     {
       "converter": {
@@ -177,6 +177,19 @@
       "path": "benchmark/methods/TSAR-MVS",
       "provenance": "published-reference",
       "status": "excluded"
+    },
+    {
+      "converter": {
+        "kind": "initializer_source",
+        "path": "benchmark/methods/production-apd-mvs/samples/app_initialize_ETH3D.cpp",
+        "sha256": "bfe8d58fb5a180e8f2658205485a82d4460f9701f824dbf25ee8b4fd0546947f"
+      },
+      "dirty": false,
+      "fork_sha": "b5e2d55814ac288870a408a6d05c0424d1903c0f",
+      "name": "production-apd-mvs",
+      "path": "benchmark/methods/production-apd-mvs",
+      "provenance": "own",
+      "status": "active"
     },
     {
       "converter": {

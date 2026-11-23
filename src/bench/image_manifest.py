@@ -39,7 +39,12 @@ CONTAINER_PATH = "/sota/image-manifest.json"
 # script, and that binary exists only inside the image. Its source is what
 # identifies it in the working tree; methods.yaml names the executable, not the
 # translation unit, so the mapping lives here.
-INITIALIZER_SOURCES = {"CUMVS": "samples/app_initialize_ETH3D.cpp"}
+INITIALIZER_SOURCES = {
+    "CUMVS": "samples/app_initialize_ETH3D.cpp",
+    # The own method production-apd-mvs keeps CUMVS's initializer, with its own
+    # change (APD-MVS's depth-range rule), in the same file of its repository.
+    "production-apd-mvs": "samples/app_initialize_ETH3D.cpp",
+}
 
 
 def sha256_file(path, chunk=8 << 20):

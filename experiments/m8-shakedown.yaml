@@ -1,0 +1,66 @@
+# M8 shakedown: the first `bench run` of production-apd-mvs (own method, D37)
+# through every gate (deviations verify, host controls, R-ENV-02 clocks, quiet
+# card, D24.1 image manifest, R-ENV-06 fingerprint) before the m8-author-r*
+# blocks open, on the same platform and image. Its records are a shakedown and
+# are not reported.
+#
+# Input as m8-author-r*: the ORIGINAL images at both widths
+# (`dataset_layout.scene_dir: "{scene}"`); w3200 = --max-image-size=3200 in the
+# binary, wnative = --max-image-size=8192 (no rescale). Four runs:
+#   pipes w3200, playground w3200   (playground: mixed image sizes, padding)
+#   pipes wnative
+#   facade wnative                  (76 images, the GPU-memory worst case)
+# On gabor-dev2 leave facade out:
+#   uv run bench run experiments/m8-shakedown.yaml \
+#     --only production-apd-mvs__pipes__w3200__author__r1 \
+#     --only production-apd-mvs__playground__w3200__author__r1 \
+#     --only production-apd-mvs__pipes__wnative__author__r1
+
+version: 1
+campaign: m8-shakedown
+image: mvs-bench:sm120-m8
+
+methods: [production-apd-mvs]
+scenes: [pipes, playground, facade]
+widths: [3200, native]
+configurations: [author]
+repeats: 1
+order_seed: 20261120
+exclude:
+  - {scene: playground, width: native}
+  - {scene: facade, width: 3200}
+
+dataset_layout:
+  scene_dir: "{scene}"      # originals at every width; see the header
+
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false
+require_quiet_gpu: true     # methodology: no other process on the benchmark GPU
+
+timeout_seconds: 43200
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "1"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

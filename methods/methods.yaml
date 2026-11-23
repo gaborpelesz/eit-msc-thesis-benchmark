@@ -31,8 +31,12 @@
 #   published-reference     the authors' own release accompanying a paper
 #   third-party-optimization an external, non-authorial optimization effort.
 #                           CUMVS is this. It is NOT the thesis author's work.
-#   own                     the thesis author's own method (Quorum MVS);
-#                           written from scratch, not a fork
+#   own                     the thesis author's own method: Quorum MVS,
+#                           written from scratch; production-apd-mvs, the
+#                           author's method built on recorded third-party
+#                           code (its provenance_note says whose). Neither is
+#                           a fork in `deviations verify`'s sense: no upstream
+#                           base, no trailer range
 #
 # Path conventions:
 #   path            submodule path, relative to the repository root
@@ -1560,5 +1564,172 @@ methods:
           it writes no debug artefacts and the run fails if the timed region
           opens any file for writing. The harness must NOT pass
           --no-debug-output to it -- the binary rejects unknown flags.
+        reversible: no
+        affects: none
+
+  - name: production-apd-mvs
+    path: benchmark/methods/production-apd-mvs
+    # Not a fork in the sense `deviations verify` gives the word: its
+    # repository starts from CUMVS's (tag `cumvs-base` = cff89eb, the same SHA
+    # as this harness's CUMVS fork) and takes in APD-MVS's algorithm, but the
+    # result is the author's own method, so it has no `upstream-base` tag here
+    # and no commit range to read trailers out of. Its own logs of what it
+    # computes differently from APD-MVS b105b0b, and of what it changes over
+    # CUMVS, are kept in its repository.
+    upstream: null
+    upstream_default_branch: null
+    upstream_base: null
+    provenance: own
+    provenance_note: >-
+      The thesis author's own method (D37): APD-MVS's algorithm (Zeng et al.,
+      `published-reference`, fork b105b0b in this harness) re-engineered inside
+      CUMVS's production frontend (Fixstars' cuda-multi-view-stereo,
+      `third-party-optimization`, fork cff89eb). CUMVS's frontend -- project
+      conversion, view selection, in-memory image handling, the 8-bit image
+      textures -- is CUMVS's production work and must be credited to CUMVS; the
+      depth estimation and fusion algorithm is APD-MVS's and must be credited to
+      its authors. What is the author's is the integration and the performance
+      work on top of it (thesis section 4.3, tags s43-* in its repository).
+      It is neither CUMVS nor APD-MVS and must not be reported under either
+      name. Its repository is PRIVATE, so `git clone --recursive` fails on it
+      for anyone without access; the failure is benign and every other method
+      still checks out.
+    paper: null
+    source_subdir: .
+    executable: build/samples/app_patch_match_mvs
+    # The binary's own cap on the larger image side (--max-image-size, default
+    # 3200; one uniform scale per image, INTER_AREA, the intrinsics scaled with
+    # it: samples/io.cpp), by run width. Its campaigns (m8-*) mount the
+    # ORIGINAL ETH3D images at every width (`dataset_layout.scene_dir:
+    # "{scene}"`), never the prepared `{scene}_3200` copies, so width 3200
+    # means "originals, capped to 3200 px in the binary", the mechanism the
+    # eight capped methods use at width native, and width native (0) means
+    # "originals at full size": 8192 is above every ETH3D image (largest
+    # 6223 x 4148), so nothing is rescaled. A width the entry gives no value
+    # for renders empty and the runner refuses the run.
+    width_params:
+      max_image_size: {0: 8192, 3200: 3200}
+    invocation: ["{executable}", "{dataset_dir}",
+                 "--output-directory={output_dir}",
+                 "--max-image-size={max_image_size}",
+                 "--apd"]
+    converter: null
+    initializer: build/samples/app_initialize_ETH3D
+    initializer_invocation: ["{initializer}", "{raw_scene_dir}", "--output-directory={dataset_dir}"]
+    output_ply: production-apd-mvs/point_cloud_dense.ply
+    requires_equal_image_sizes: true
+    fork_sha: b5e2d55814ac288870a408a6d05c0424d1903c0f
+    passes:
+      FIRST_INIT: init
+      REFINE_INIT: refine
+      REFINE_ITER: geometric
+    known_limitations:
+      - >-
+        Mixed image sizes are padded in the binary at b5e2d55. APD-MVS's
+        core needs every image the view sets reference to have one size (its
+        CheckImages, kept at modules/cuda_multi_view_stereo/src/apd/run.cpp:240-241),
+        hence `requires_equal_image_sizes: true`; the binary supplies that
+        size itself. After the decode and the per-image rescale to
+        --max-image-size (one uniform scale per image, samples/io.cpp:29-43
+        and 125-130), each active view's image is zero-padded at the bottom
+        and right to the largest width and the largest height over the
+        active views, with K unchanged
+        (modules/cuda_multi_view_stereo/src/cuda_multi_view_stereo.cpp:592-620).
+        This is what APD-MVS's shipped converter does to the scene maximum
+        (APD-MVS/colmap2mvsnet.py:450-469), except that the size is that of
+        the images after the cap and over the active views only. An image
+        that already has that size is passed on without a copy, so scenes
+        whose images have one size compute as before; the six mixed-size
+        scenes (courtyard, electro, facade, playground, terrace, terrains)
+        run at both widths.
+      - >-
+        Checked allocations at b5e2d55: every CUDA allocation and copy of a
+        pass goes through CUDA_SAFE_CALL
+        (modules/cuda_multi_view_stereo/src/apd/APD.h:17-19,
+        modules/cuda_multi_view_stereo/src/apd/APD.cpp:328-355). A failed
+        allocation prints "CUDA error: out of memory
+        (cudaErrorMemoryAllocation)" with the failed call and the free device
+        memory and exits with EXIT_FAILURE, which the runner classifies as
+        `oom_gpu` (benchmark/src/bench/runner.py:52-58 and 452-454). A failed
+        page-locked host allocation (cudaHostAlloc) prints "cannot allocate
+        memory" but also names cudaErrorMemoryAllocation, so it is classified
+        `oom_gpu` as well. Frees are not checked. Before this (1ecaf34) a
+        failed allocation went unchecked and surfaced, if at all, as a later
+        illegal address or as textures that read zeros in a run that ended
+        normally.
+      - >-
+        GPU memory grows with the number of images, up to what the card
+        holds. Each view's image array of the current scale (8-bit at native)
+        and float depth array stay on the device while they fit, and every
+        view's image and depth stay in host memory for the run. Before a pass
+        uploads its views, APD::MakeDeviceRoom
+        (modules/cuda_multi_view_stereo/src/apd/APD.cpp:707-804 at b5e2d55)
+        adds up what the pass still has to allocate (its views' missing
+        copies, its own buffers of about 131 bytes per pixel and a 384 MiB
+        reserve) and compares it with cudaMemGetInfo. Only when that does
+        not fit does it free device copies of views the pass does not use:
+        first depth copies that would be uploaded again anyway, then the
+        least recently used. A later pass that uses a freed view uploads it
+        again from the same host data, so every texture holds the same
+        values. When everything fits nothing is freed, and the only extra
+        work is one cudaMemGetInfo per pass. A pass that is still short after
+        freeing everything it may free fails in a checked allocation
+        (`oom_gpu`). Measured peaks at native, analysis runs: at 1ecaf34 on an
+        RTX 5070 Ti, pipes (14 images) 6172 MiB and office (26) 7806 MiB; at
+        b5e2d55 on an RTX 5070 (12227 MiB), facade (76 images of 25.6 MP)
+        11404 MiB, with 262 image and 298 depth copies freed in 121 of 1216
+        passes.
+      - >-
+        Randomized: InitRandomStates seeds each thread with clock64(), as
+        APD-MVS does (modules/cuda_multi_view_stereo/src/apd/APD.cu:939-964 at
+        b5e2d55). The APD_SEED environment variable replaces that with a fixed
+        seed; the harness does not set it, so repeats are independent draws.
+      - >-
+        Its bench_timer.h is not byte-identical to the header vendored into
+        the ten forks (md5 2aa240c7467e4048f0e32b35716fb27b against
+        0000b6aa333034796d3a0d22c6a0598f): it adds NVTX ranges (one snprintf
+        and one NVTX call per phase, compiled out with -DBENCH_NVTX=0) and
+        sub-phase regions inside image passes
+        (modules/cuda_multi_view_stereo/src/apd/region_timer.h) that are
+        written to the phase trace with a getrusage() call each when
+        MVS_BENCH_PHASES is set. Their names (`up.*`, `in.*`, `pass.free`,
+        `cache.free`) are not in `canonical_phases`; nothing validates phase
+        names, so they are carried through as-is.
+      - >-
+        Its OpenCV CommandLineParser takes `--key=value` only and rejects
+        unrecognised keys, so the shared --no-debug-output flag must not be
+        passed to it. It writes no debug artefacts unless -d/--debug is given,
+        which the harness never passes.
+    harness_deviations:
+      - class: interface
+        description: >-
+          Preprocessing is the method's own app_initialize_ETH3D (CUMVS's
+          initializer, with the depth range changed to APD-MVS's sparse-point
+          rule), not a colmap2mvsnet converter. It copies no image, so the
+          binary decodes the scene's JPEGs as they are mounted. Excluded from
+          the measured region, as every converter is.
+        reversible: no
+        affects: none
+      - class: interface
+        description: >-
+          --max-image-size by run width, from `width_params`: 3200 at width
+          3200 and 8192 at width native. Both widths read the ORIGINAL ETH3D
+          images (the m8-* specs set `dataset_layout.scene_dir: "{scene}"`), so
+          at width 3200 the binary downscales the originals itself (larger side
+          to 3200 px, INTER_AREA, intrinsics scaled), the same in-binary cap the
+          eight capped methods apply at width native; it does not read the
+          prepared `{scene}_3200` copies (HAMMING, JPEG q100) that the
+          campaign-01/02 and dimensioning rows at width 3200 read. At width
+          native, 8192 exceeds every ETH3D image, so nothing is rescaled; the
+          binary's default (3200) would otherwise cap it. Every run record
+          shows both in `command`: the image mounts under `<dataset_root>/<scene>/`
+          and the --max-image-size value.
+        reversible: no
+        affects: timing,memory,quality
+      - class: normalization
+        description: >-
+          R-EXP-11 (debug artefact output off) needs no action for this method:
+          it writes no debug artefacts. The harness must NOT pass
+          --no-debug-output to it -- the binary has no such flag.
         reversible: no
         affects: none

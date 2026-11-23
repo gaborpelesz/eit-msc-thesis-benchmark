@@ -19,11 +19,33 @@ DEFAULT_IMAGE = "sota-deps:latest"
 DEFAULT_TOLERANCES = (0.01, 0.02, 0.05, 0.1, 0.2)
 DEFAULT_PRIMARY_TOLERANCE = 0.02
 
+# `widths: [native]` in a specification: the scene's original ETH3D images,
+# neither rescaled nor re-encoded. ETH3D native widths differ per camera
+# (6172-6223 px), so there is no number to name them by; inside the harness the
+# width is this sentinel, in run keys and records it reads `native`.
+NATIVE_WIDTH = 0
+
+
+def width_label(width):
+    """The width as run keys and reports spell it: `1600`, `3200`, `native`."""
+    return "native" if width == NATIVE_WIDTH else str(width)
+
+
+def parse_width(value):
+    if str(value).strip().lower() == "native":
+        return NATIVE_WIDTH
+    width = int(value)
+    if width <= 0:
+        raise SpecError(f"width {value!r} must be positive or `native`")
+    return width
+
+
 DEFAULT_LAYOUT = {
     # Relative to `paths.dataset_root`. `{scene}` and `{width}` are the only
-    # placeholders; a campaign that runs at native resolution needs its own
-    # template because ETH3D scene widths differ.
+    # placeholders. A rescaled scene lives in `scene_dir`; the native scene is
+    # the download itself, in `native_scene_dir`.
     "scene_dir": "{scene}_{width}",
+    "native_scene_dir": "{scene}",
     "raw_scene_dir": "{scene}_dslr_undistorted/{scene}",
     "ground_truth_mlp": "{scene}_dslr_scan_eval/{scene}/dslr_scan_eval/scan_alignment.mlp",
 }
@@ -66,7 +88,7 @@ class Run:
     @property
     def key(self):
         return (
-            f"{self.method}__{self.scene}__w{self.width}"
+            f"{self.method}__{self.scene}__w{width_label(self.width)}"
             f"__{self.configuration}__r{self.repeat}"
         )
 
@@ -101,6 +123,10 @@ class Spec:
     declared_fingerprint: dict
     evaluator_sha: str = None
     keep_intermediates: bool = False
+    # The repeat index of this campaign's first repeat. A campaign split into
+    # one-repeat blocks (one campaign per block, each its own shuffle) sets it
+    # to the block number, so the blocks' run keys never collide when pooled.
+    first_repeat: int = 1
     # None: no host control applies and the run is executed as before the
     # controls existed (the "current setup" arm). Otherwise the normalised
     # `host_controls` block (`parse_host_controls`).
@@ -122,8 +148,9 @@ class Spec:
         return Path(self.paths["results_root"]) / self.campaign
 
     def scene_dir(self, scene, width):
-        return Path(self.paths["dataset_root"]) / self.layout["scene_dir"].format(
-            scene=scene, width=width
+        template = self.layout["native_scene_dir" if width == NATIVE_WIDTH else "scene_dir"]
+        return Path(self.paths["dataset_root"]) / template.format(
+            scene=scene, width=width_label(width)
         )
 
     def raw_scene_dir(self, scene, width):
@@ -304,11 +331,12 @@ def load(path, manifest=None):
         image=str(data.get("image") or DEFAULT_IMAGE),
         methods=_as_list(_require(data, "methods", str(path)), "methods"),
         scenes=_as_list(_require(data, "scenes", str(path)), "scenes"),
-        widths=[int(w) for w in _as_list(_require(data, "widths", str(path)), "widths")],
+        widths=[parse_width(w) for w in _as_list(_require(data, "widths", str(path)), "widths")],
         configurations=_as_list(
             _require(data, "configurations", str(path)), "configurations"
         ),
         repeats=int(_require(data, "repeats", str(path))),
+        first_repeat=int(data.get("first_repeat", 1)),
         timeout_s=int(data.get("timeout_seconds") or DEFAULT_TIMEOUT_S),
         exclusions=list(data.get("exclude") or []),
         # A campaign with no declared seed still has to be reproducible, so the
@@ -353,6 +381,7 @@ def load(path, manifest=None):
                 "widths",
                 "configurations",
                 "repeats",
+                "first_repeat",
                 "timeout_seconds",
                 "exclude",
                 "order_seed",
@@ -380,6 +409,8 @@ def load(path, manifest=None):
         raise SpecError(f"{path}: `require_quiet_gpu` must be true or false")
     if spec.repeats < 1:
         raise SpecError(f"{path}: `repeats` must be at least 1 (R-STA-03)")
+    if spec.first_repeat < 1:
+        raise SpecError(f"{path}: `first_repeat` must be at least 1")
     if spec.shard_count < 1 or not (0 <= spec.shard_index < spec.shard_count):
         raise SpecError(f"{path}: `shard` must satisfy 0 <= index < count")
     stray = sorted(set(spec.method_env_by_method) - set(spec.methods))
@@ -446,7 +477,9 @@ def _matches(run, rule):
     unknown = set(rule) - set(fields)
     if unknown:
         raise SpecError(f"exclusion rule has unknown field(s): {', '.join(sorted(unknown))}")
-    return all(fields[k] == v for k, v in rule.items())
+    return all(
+        fields[k] == (parse_width(v) if k == "width" else v) for k, v in rule.items()
+    )
 
 
 def shard_of(key, shard_count):
@@ -463,7 +496,7 @@ def expand(spec):
     recorded in every run record.
     """
     runs = []
-    for repeat in range(1, spec.repeats + 1):
+    for repeat in range(spec.first_repeat, spec.first_repeat + spec.repeats):
         for method in spec.methods:
             for scene in spec.scenes:
                 for width in spec.widths:

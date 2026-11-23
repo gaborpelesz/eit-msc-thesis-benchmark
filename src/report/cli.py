@@ -5,6 +5,7 @@
     uv run python -m report summary CAMPAIGN_DIR
     uv run python -m report coverage CAMPAIGN_DIR [CAMPAIGN_DIR ...]
                                     [--out DIR] [--manifest PATH]
+    uv run python -m report dimensioning [CAMPAIGN_DIR] --host NAME [--out PATH]
 
 `render` writes, per campaign, into `thesis/generated/`:
 
@@ -23,6 +24,12 @@ The figures exist as pgfplots only; they have no Typst counterpart yet.
 
     results-phase-coverage.typ / .table.json   which canonical phases each
                                                method's timer emitted
+
+`dimensioning` writes the dimensioning run's per-run table (default campaign
+`.data/bench/results/dimensioning`):
+
+    dimensioning/data/runs-<host>.csv   one row per run; input of the
+                                        dimensioning figure's script
 
 `summary` prints the same aggregates as text, for checking a campaign without
 touching the manuscript tree.
@@ -43,6 +50,7 @@ from deviations import manifest as mf
 from deviations import typst
 
 from . import coverage as cv
+from . import dimensioning as dm
 from . import figures as fg
 from . import load as ld
 from . import tables as tb
@@ -127,6 +135,18 @@ def cmd_coverage(args):
     return 0
 
 
+def cmd_dimensioning(args):
+    root = mf.repo_root(Path(args.manifest).parent)
+    campaign_dir = Path(args.campaign_dir or root / ".data/bench/results" / dm.CAMPAIGN)
+    out_path = Path(args.out) if args.out else root / dm.OUT.format(host=args.host)
+    path, table = dm.write(campaign_dir, out_path)
+    counts = {}
+    for r in table:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    print(f"wrote {path}: {len(table)} runs, " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    return 0
+
+
 def cmd_summary(args):
     manifest = mf.load(args.manifest)
     campaign = ld.Campaign(args.campaign_dir, manifest)
@@ -202,12 +222,26 @@ def main(argv=None):
         "--out", help=f"output directory (default: {THESIS_GENERATED}/)"
     )
 
+    dimensioning_parser = subparsers.add_parser(
+        "dimensioning",
+        help="write the dimensioning run's runs-<host>.csv into thesis/generated/dimensioning/data/",
+    )
+    dimensioning_parser.add_argument(
+        "campaign_dir", nargs="?", help="default: .data/bench/results/dimensioning"
+    )
+    dimensioning_parser.add_argument(
+        "--host", required=True, help="short name of the machine the campaign ran on (dev0, dev2)"
+    )
+    dimensioning_parser.add_argument("--out", help=f"output file (default: {dm.OUT})")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "render":
             return cmd_render(args)
         if args.command == "coverage":
             return cmd_coverage(args)
+        if args.command == "dimensioning":
+            return cmd_dimensioning(args)
         return cmd_summary(args)
     except ld.ReportError as exc:
         print(f"report: {exc}", file=sys.stderr)

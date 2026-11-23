@@ -1,0 +1,88 @@
+# m8-author-r3b: part B of block 3, split by scene. It replaces
+# m8-author-r3.yaml (kept, not run) together with m8-author-r3a.yaml, to
+# balance the two machines (author, 2026-11-21): r3a runs on gabor-dev2 after
+# m8-author-r1 and r2, r3b on gabor-dev0 after m8-author-r4 and r5. The two
+# scene sets are disjoint and together the 13 scenes; both parts have
+# `first_repeat: 3` and both widths, so their union is repeat 3 of every cell.
+# The scenes were split by greedy largest-first on the estimated cost per
+# scene (both widths). Every other field is as in m8-author-r3.yaml, except
+# `campaign`, `scenes` and `order_seed`.
+#
+# M8, block 3 of 5: production-apd-mvs, the thesis author's own method (D37;
+# `provenance: own`; APD-MVS's algorithm re-engineered inside CUMVS's
+# production frontend, reported as neither), ALONE, on card 0, on the platform
+# of the final campaign (final-author-r3.yaml, D38). The other methods are not
+# re-run: their final-author-r1..r5 rows are the comparison set.
+#
+# INPUT: the ORIGINAL ETH3D images at BOTH widths. `dataset_layout.scene_dir:
+# "{scene}"` makes width 3200 mount `<dataset_root>/<scene>/`, the same
+# directory as width native, never the prepared `<scene>_3200` copies.
+#   w3200   = originals, capped in the binary: --max-image-size=3200 (larger
+#             side to 3200 px, INTER_AREA, intrinsics scaled). The mechanism
+#             the eight capped methods use in final-author-r*, so it compares
+#             with their `wnative` rows; it is NOT the prepared-copy input of
+#             the campaign-01/02 and dimensioning rows at w3200.
+#   wnative = originals at full size: --max-image-size=8192, above every ETH3D
+#             image, so nothing is rescaled. Compares with APD-MVS and DPE-MVS,
+#             which run at full resolution.
+# The mapping is methods.yaml `width_params`; each run.json shows the mounts and
+# the cap in `command`. Gate M8-0, decision 1.
+#
+# Thirteen scenes x two widths x one repeat = 26 runs per block. Five blocks,
+# m8-author-r1..r5, give n = 5 per cell; each block is its own campaign with its
+# own shuffle, complete on its own, and the five files differ only in the block
+# number, `campaign`, `first_repeat` and `order_seed`. Blocks r1-r3 run on
+# gabor-dev2, r4-r5 on gabor-dev0. Unseeded: APD_SEED is not set, so each
+# thread seeds from clock64() and repeats are independent draws.
+#
+# Platform exactly as final-author-r*: SM clock locked at 2317 MHz (D36; reads
+# 2310), host controls, quiet headless card, 12 h timeout. Image: rebuilt from
+# this tree, because the new methods entry changes the build manifest and D24.1
+# refuses sm120-q3. Failures (OOM, timeout) are results (R-FAIL-01).
+
+version: 1
+campaign: m8-author-r3b
+image: mvs-bench:sm120-m8
+
+methods: [production-apd-mvs]
+scenes: [delivery_area, electro, kicker, meadow, office, relief_2, terrains]
+widths: [3200, native]
+configurations: [author]
+repeats: 1
+first_repeat: 3
+order_seed: 2026112132
+
+dataset_layout:
+  scene_dir: "{scene}"    # originals at every width; see the header
+
+gpu_index: 0
+phase_timer: true
+debug_output: "off"
+method_env: {}
+
+host_controls:              # every value here is the default; written out so the record shows it
+  method_cpus: "0-7,16-23"
+  harness_cpus: "8-15,24-31"
+  require_cpufreq: true
+  settle_seconds: 5
+  warm_prepared: false
+require_quiet_gpu: true     # methodology: no other process on the benchmark GPU
+
+timeout_seconds: 43200
+primary_tolerance: 0.02
+tolerances: [0.01, 0.02, 0.05, 0.1, 0.2]
+evaluator_sha: c703dfba4ce3fd91ed740d55bc9b24be8030c4e0
+
+fingerprint:
+  gpu_model: "NVIDIA GeForce RTX 5070"
+  driver_version: "595.91.07"
+  cuda_version: "13.2"
+  cpu_governor: performance
+  cpu_epp: performance
+  cpu_boost: "1"
+
+paths:
+  dataset_root: /home/gabor/thesis/.data/eth3d
+  results_root: /home/gabor/thesis/.data/bench/results
+  work_root: /home/gabor/thesis/.data/bench/work
+  artifacts_root: /home/gabor/thesis/.data/bench/clouds

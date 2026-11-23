@@ -225,3 +225,46 @@ def test_require_quiet_gpu_must_be_a_boolean(write_spec, spec_dict, manifest):
     spec_dict["require_quiet_gpu"] = "yes"
     with pytest.raises(sp.SpecError, match="require_quiet_gpu"):
         sp.load(write_spec(spec_dict), manifest)
+
+
+def test_native_width_reads_the_download_and_keys_as_native(write_spec, spec_dict, manifest):
+    spec_dict["widths"] = [1600, "native"]
+    spec = sp.load(write_spec(spec_dict), manifest)
+    assert spec.widths == [1600, sp.NATIVE_WIDTH]
+    keys = {r.key for r in sp.expand(spec)}
+    assert "ACMH__courtyard__wnative__author__r1" in keys
+    root = sp.Path(spec.paths["dataset_root"])
+    assert spec.scene_dir("courtyard", sp.NATIVE_WIDTH) == root / "courtyard"
+    assert spec.scene_dir("courtyard", 1600) == root / "courtyard_1600"
+    assert spec.raw_scene_dir("courtyard", sp.NATIVE_WIDTH) == (
+        root / "courtyard" / "courtyard_dslr_undistorted" / "courtyard"
+    )
+
+
+def test_native_width_in_exclusions_and_keys_round_trip(write_spec, spec_dict, manifest):
+    from bench import cli
+
+    spec_dict["widths"] = [1600, "native"]
+    spec_dict["exclude"] = [{"method": "ACMH", "width": "native"}]
+    runs = sp.expand(sp.load(write_spec(spec_dict), manifest))
+    assert not any(r.method == "ACMH" and r.width == sp.NATIVE_WIDTH for r in runs)
+    for run in runs:
+        assert cli._run_from_key(run.key) == run
+
+
+@pytest.mark.parametrize("value", [0, -1600, "nativ"])
+def test_bad_widths_are_refused(write_spec, spec_dict, manifest, value):
+    spec_dict["widths"] = [value]
+    with pytest.raises((sp.SpecError, ValueError)):
+        sp.load(write_spec(spec_dict), manifest)
+
+
+def test_first_repeat_numbers_a_one_repeat_block(write_spec, spec_dict, manifest):
+    spec_dict["repeats"] = 1
+    spec_dict["first_repeat"] = 5
+    spec = sp.load(write_spec(spec_dict), manifest)
+    assert "first_repeat" not in spec.extra
+    assert {r.repeat for r in sp.expand(spec)} == {5}
+    spec_dict["first_repeat"] = 0
+    with pytest.raises(sp.SpecError, match="first_repeat"):
+        sp.load(write_spec(spec_dict, "bad.yaml"), manifest)

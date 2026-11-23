@@ -409,6 +409,9 @@ def build_record(spec, manifest, entry, run, result, fingerprint, deviations, re
         "energy_j": telemetry.get("energy_j"),
         "mean_gpu_power_w": telemetry.get("mean_gpu_power_w"),
         "peak_gpu_temp_c": telemetry.get("peak_gpu_temp_c"),
+        "mean_cpu_freq_mhz": telemetry.get("mean_cpu_freq_mhz"),
+        "mean_cpu_freq_max_mhz": telemetry.get("mean_cpu_freq_max_mhz"),
+        "peak_cpu_tctl_c": telemetry.get("peak_cpu_tctl_c"),
         "io_read_bytes": telemetry.get("io_read_bytes"),
         "io_write_bytes": telemetry.get("io_write_bytes"),
         "io_attribution": telemetry.get("io_attribution"),
@@ -633,9 +636,11 @@ def connect(campaign_dir):
         str(d / "telemetry.parquet") for d in directories if (d / "telemetry.parquet").exists()
     ]
     if telemetry:
+        # By name: files written before a column was added (the CPU clock
+        # columns) read as NULL there rather than failing the view.
         con.execute(
             f"CREATE VIEW telemetry AS SELECT * FROM "
-            f"read_parquet({_sql_list(telemetry)}, filename=true)"
+            f"read_parquet({_sql_list(telemetry)}, filename=true, union_by_name=true)"
         )
     return con
 

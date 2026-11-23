@@ -19,11 +19,16 @@ def _entry(manifest):
     return entry
 
 
-def test_it_is_the_only_own_method_and_declares_no_upstream(manifest):
+# Two own methods since M8: Quorum MVS (private, unreported reference) and
+# production-apd-mvs (D37). Every own method declares no upstream.
+OWN_METHODS = [NAME, "production-apd-mvs"]
+
+
+def test_the_own_methods_are_exactly_these_and_declare_no_upstream(manifest):
     own = [e for e in manifest["methods"] if mf.is_own(e)]
-    assert [e["name"] for e in own] == [NAME]
-    entry = _entry(manifest)
-    assert entry["upstream"] is None and entry["upstream_base"] is None
+    assert sorted(e["name"] for e in own) == sorted(OWN_METHODS)
+    for entry in own:
+        assert entry["upstream"] is None and entry["upstream_base"] is None
 
 
 def test_cumvs_is_not_attributed_to_the_author(manifest):

@@ -1305,6 +1305,36 @@
       "status": "active",
       "upstream": null,
       "upstream_base": null
+    },
+    {
+      "fork_deviations": [],
+      "fork_sha": "b5e2d55814ac288870a408a6d05c0424d1903c0f",
+      "harness_deviations": [
+        {
+          "affects": "none",
+          "class": "interface",
+          "description": "Preprocessing is the method's own app_initialize_ETH3D (CUMVS's initializer, with the depth range changed to APD-MVS's sparse-point rule), not a colmap2mvsnet converter. It copies no image, so the binary decodes the scene's JPEGs as they are mounted. Excluded from the measured region, as every converter is.",
+          "reversible": false
+        },
+        {
+          "affects": "timing,memory,quality",
+          "class": "interface",
+          "description": "--max-image-size by run width, from `width_params`: 3200 at width 3200 and 8192 at width native. Both widths read the ORIGINAL ETH3D images (the m8-* specs set `dataset_layout.scene_dir: \"{scene}\"`), so at width 3200 the binary downscales the originals itself (larger side to 3200 px, INTER_AREA, intrinsics scaled), the same in-binary cap the eight capped methods apply at width native; it does not read the prepared `{scene}_3200` copies (HAMMING, JPEG q100) that the campaign-01/02 and dimensioning rows at width 3200 read. At width native, 8192 exceeds every ETH3D image, so nothing is rescaled; the binary's default (3200) would otherwise cap it. Every run record shows both in `command`: the image mounts under `<dataset_root>/<scene>/` and the --max-image-size value.",
+          "reversible": false
+        },
+        {
+          "affects": "none",
+          "class": "normalization",
+          "description": "R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts. The harness must NOT pass --no-debug-output to it -- the binary has no such flag.",
+          "reversible": false
+        }
+      ],
+      "name": "production-apd-mvs",
+      "path": "benchmark/methods/production-apd-mvs",
+      "provenance": "own",
+      "status": "active",
+      "upstream": null,
+      "upstream_base": null
     }
   ]
 }

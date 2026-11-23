@@ -289,6 +289,29 @@ RUN cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build \
     && cp build/ETH3DMultiViewEvaluation /usr/local/bin/ETH3DMultiViewEvaluation
 
+# production-apd-mvs, the thesis author's own method (`provenance: own`, D37):
+# APD-MVS's algorithm re-engineered inside CUMVS's production frontend, and
+# reported as neither. Built exactly like CUMVS above (same CMake project
+# layout, same OpenCV with cudev and viz, same flags as its repository's own
+# Dockerfile), with the same BENCH_PHASES switch for the reason given at Quorum
+# MVS. It comes after the evaluator, not with the other methods, so adding it
+# (and moving its gitlink later) rebuilds no earlier layer: every fork and the
+# evaluator stay cache hits. The source is the checked-out submodule, so
+# `bench image-manifest` records its HEAD and dirty state from the same tree.
+# The submodule is PRIVATE; for anyone who cannot clone it the COPY fails
+# loudly, as for Quorum MVS.
+COPY methods/production-apd-mvs/ /sota/production-apd-mvs/
+RUN cd /sota/production-apd-mvs \
+    && cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_COMPILER=clang-18 \
+      -DCMAKE_CXX_COMPILER=clang++-18 \
+      -DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCH} \
+      -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.8/bin/nvcc \
+      -DCMAKE_CUDA_HOST_COMPILER=clang++-18 \
+      -DCMAKE_CXX_FLAGS=-DBENCH_PHASES=${BENCH_PHASES} \
+      -DCMAKE_CUDA_FLAGS=-DBENCH_PHASES=${BENCH_PHASES} \
+    && cmake --build build
+
 WORKDIR /sota
 
 RUN --mount=type=cache,target=/root/.cache/uv \

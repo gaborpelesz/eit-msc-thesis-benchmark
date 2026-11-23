@@ -136,7 +136,9 @@ class Campaign:
         fp = self.fingerprint
         image = fp.get("image_digest") or fp.get("image_id") or ""
         scenes = ", ".join(sorted({r["scene"] for r in self.records}))
-        widths = ", ".join(str(w) for w in sorted({r["width"] for r in self.records}))
+        widths = ", ".join(
+            "native" if w == 0 else str(w) for w in sorted({r["width"] for r in self.records})
+        )
         return (
             f"Campaign {self.name}; scenes {scenes}; width {widths}; "
             f"{self.repeats} repeat(s) planned, {len(self.records)} finished run(s). "

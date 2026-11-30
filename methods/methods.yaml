@@ -1387,8 +1387,9 @@ methods:
     upstream_base: null
     provenance: own
     provenance_note: >-
-      The thesis author's own method (D37): APD-MVS's algorithm (Zeng et al.,
-      `published-reference`, fork b105b0b in this harness) re-engineered inside
+      The thesis author's own method (D37): APD-MVS's algorithm (Wang et al.,
+      CVPR 2023; `published-reference`, fork b105b0b in this harness; code
+      release by Zhaojie Zeng) re-engineered inside
       CUMVS's production frontend (Fixstars' cuda-multi-view-stereo,
       `third-party-optimization`, fork cff89eb). CUMVS's frontend -- project
       conversion, view selection, in-memory image handling, the 8-bit image

@@ -13,7 +13,7 @@ The method implementations are git submodules under `methods/`. Each
 published implementation is a fork of its authors' release, and each fork
 carries only recorded deviations (see [Deviations](#deviations)).
 `methods/cumvs-apd` (`production-apd-mvs` in `methods/methods.yaml`) is the
-thesis author's own method. It is APD-MVS's algorithm (Zeng et al.)
+thesis author's own method. It is APD-MVS's algorithm (Wang et al., CVPR 2023)
 re-engineered inside the production frontend of CUMVS (Fixstars), and is
 neither of the two.
 

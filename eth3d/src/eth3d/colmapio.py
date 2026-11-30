@@ -1,3 +1,10 @@
+"""Read and write COLMAP's text model format.
+
+Follows COLMAP's reader and writer (src/base/reconstruction.cc,
+https://github.com/colmap/colmap, BSD-3-Clause, Copyright ETH Zurich and UNC
+Chapel Hill). See THIRD_PARTY.md.
+"""
+
 import collections
 
 import numpy as np

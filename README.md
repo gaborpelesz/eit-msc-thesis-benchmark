@@ -1,4 +1,39 @@
-# Assessing the State of the Art
+# PatchMatch MVS benchmark harness
+
+This is the benchmarking harness of the MSc thesis *High-Performance
+Patch-Match Multi-View Stereo: Separating Algorithmic Cost from
+Implementation Overhead* (Eötvös Loránd University, Faculty of Informatics,
+2026). It builds thirteen published PatchMatch multi-view stereo
+implementations in one Docker image and runs them on ETH3D under controlled
+conditions. For each run it records the runtime per phase, the GPU memory
+and the reconstruction quality, together with every deviation from the
+upstream code.
+
+The method implementations are git submodules under `methods/`. Each
+published implementation is a fork of its authors' release, and each fork
+carries only recorded deviations (see [Deviations](#deviations)).
+`methods/cumvs-apd` (`production-apd-mvs` in `methods/methods.yaml`) is the
+thesis author's own method. It is APD-MVS's algorithm (Zeng et al.)
+re-engineered inside the production frontend of CUMVS (Fixstars), and is
+neither of the two.
+
+```bash
+git clone --recursive https://github.com/gaborpelesz/eit-msc-thesis-benchmark.git
+cd eit-msc-thesis-benchmark
+uv sync
+uv run pytest                 # no GPU or Docker needed
+uv run deviations verify
+```
+
+Identifiers such as `D35`, `F-073`, `M-009` or `R-ENV-06` in comments and
+commit messages refer to the author's private design notes (the decision
+register, findings and the harness specification). They are kept so the
+history stays traceable. Each rule they name is stated in full where it is
+enforced.
+
+Licensing: the harness is MIT (see `LICENSE`). Each submodule keeps its
+upstream license, and no dataset is included. See
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Docker
 
@@ -46,7 +81,7 @@ deviations verify --manifest path/to/methods.yaml
 deviations verify --arch 120 --binaries /sota      # also check the built binaries (host cuobjdump)
 deviations verify --arch 120 --image sota-deps     # ... or inside the image's /sota
 deviations list                                    # the deviation table, from the forks' git logs
-deviations render                                  # DEVIATIONS.md, deviations.json, thesis/generated/*.tex
+deviations render                                  # DEVIATIONS.md, deviations.json, thesis tables (--thesis-dir)
 ```
 
 It prints one `OK`/`FAIL` line per check per method and exits non-zero unless
@@ -61,7 +96,7 @@ every check passes. What it checks:
   declared in its place);
 - the fork carries a `upstream-base` tag equal to the manifest's
   `upstream_base`; a non-null `fork_sha` equals the fork's HEAD; and the
-  superproject's recorded gitlink equals the fork's HEAD;
+  gitlink recorded in this repository equals the fork's HEAD;
 - every commit in `upstream-base..HEAD` carries `Deviation:`, `Affects:`,
   `Reversible:`, `Rationale:` and `Upstream-ref:` trailers, with `Deviation:`
   one of the seven classes and `Affects:` drawn from

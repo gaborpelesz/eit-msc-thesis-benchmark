@@ -3,6 +3,12 @@
 Copyright 2019, Jingyang Zhang and Yao Yao, HKUST. Model reading is provided by COLMAP.
 Preprocess script.
 View selection is modified according to COLMAP's strategy, Qingshan Xu
+
+Third-party file, copied from ACMM (https://github.com/GhiXu/ACMM,
+colmap2mvsnet_acm.py, MIT License, Copyright (c) 2019 Qingshan Xu), which
+derives from MVSNet (https://github.com/YoYo000/MVSNet, MIT License) and
+COLMAP's read_model.py (https://github.com/colmap/colmap, BSD-3-Clause).
+See THIRD_PARTY.md. Not covered by this repository's LICENSE.
 """
 
 from __future__ import print_function

@@ -91,9 +91,9 @@ def test_status_and_query_commands(write_spec, spec_dict, manifest, capsys):
 
 
 def test_spec_error_exits_two(write_spec, spec_dict, capsys):
-    spec_dict["methods"] = ["DVP-MVS"]
+    spec_dict["methods"] = ["APDe-MVS"]
     assert cli.main(["plan", str(write_spec(spec_dict))]) == 2
-    assert "excluded from the campaign" in capsys.readouterr().err
+    assert "status: pending" in capsys.readouterr().err
 
 
 def _checks(*outcomes):

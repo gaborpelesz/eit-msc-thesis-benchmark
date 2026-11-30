@@ -219,7 +219,7 @@ def verify_files(method, root, report, manifest=None):
         if initializer is None and not mf.is_measurable(method):
             # Nothing to prepare input with, and nothing to run it on. A
             # measurable method must declare one of the two; this one is in the
-            # manifest for provenance (TSAR-MVS ships no converter at all).
+            # manifest for provenance only (e.g. a release that ships no converter).
             report.check(
                 name,
                 "converter",

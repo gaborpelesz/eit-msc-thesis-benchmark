@@ -3,8 +3,8 @@
 This is the benchmarking harness of the MSc thesis *High-Performance
 Patch-Match Multi-View Stereo: Separating Algorithmic Cost from
 Implementation Overhead* (Eötvös Loránd University, Faculty of Informatics,
-2026). It builds thirteen published PatchMatch multi-view stereo
-implementations in one Docker image and runs them on ETH3D under controlled
+2026). It builds ten published PatchMatch multi-view stereo implementations
+and the author's own method in one Docker image and runs them on ETH3D under controlled
 conditions. For each run it records the runtime per phase, the GPU memory
 and the reconstruction quality, together with every deviation from the
 upstream code.
@@ -104,7 +104,7 @@ every check passes. What it checks:
 - `Deviation: normalization|optimization` declares `Reversible: flag …`;
 - a `published-reference` or `third-party-optimization` fork carries no
   `optimization` commit;
-- a method with `status: excluded` (DVP-MVS) has zero commits after
+- a method with `status: excluded` has zero commits after
   `upstream-base`, i.e. its fork is pristine;
 - with `--arch` and `--binaries`, `cuobjdump --list-elf` on each built binary
   reports exactly the configured architecture. Five forks build through

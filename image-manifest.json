@@ -7,7 +7,7 @@
     "path": "eth3d/multi-view-evaluation",
     "sha": "c703dfba4ce3fd91ed740d55bc9b24be8030c4e0"
   },
-  "generated_at": "2026-11-30T19:07:22.128956+00:00",
+  "generated_at": "2026-11-30T19:18:01.836006+00:00",
   "methods": [
     {
       "converter": {
@@ -116,19 +116,6 @@
     {
       "converter": {
         "kind": "converter",
-        "path": "methods/DVP-MVS/colmap2mvsnet.py",
-        "sha256": "c881ef6ec54353b710e6143500e01efd33469366317466e296ceb02694ff5abf"
-      },
-      "dirty": false,
-      "fork_sha": "5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9",
-      "name": "DVP-MVS",
-      "path": "methods/DVP-MVS",
-      "provenance": "published-reference",
-      "status": "excluded"
-    },
-    {
-      "converter": {
-        "kind": "converter",
         "path": "methods/HPM-MVS/ACMM+NESP/windows/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
@@ -167,24 +154,11 @@
     },
     {
       "converter": {
-        "kind": "none",
-        "path": null,
-        "sha256": null
-      },
-      "dirty": false,
-      "fork_sha": "1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3",
-      "name": "TSAR-MVS",
-      "path": "methods/TSAR-MVS",
-      "provenance": "published-reference",
-      "status": "excluded"
-    },
-    {
-      "converter": {
         "kind": "initializer_source",
         "path": "methods/cumvs-apd/samples/app_initialize_ETH3D.cpp",
         "sha256": "bfe8d58fb5a180e8f2658205485a82d4460f9701f824dbf25ee8b4fd0546947f"
       },
-      "dirty": false,
+      "dirty": true,
       "fork_sha": "b5e2d55814ac288870a408a6d05c0424d1903c0f",
       "name": "production-apd-mvs",
       "path": "methods/cumvs-apd",

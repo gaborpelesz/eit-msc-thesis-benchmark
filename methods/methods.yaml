@@ -74,10 +74,11 @@
 # All `upstream_base` SHAs, upstream URLs and default branches are cited from
 # the fork audit: resources/obsidian/benchmarking/surveys/fork-audit.md § A
 # (audit date 2026-09-05), with the per-fork manifest facts from § B. The
-# exceptions are APDe-MVS and TSAR-MVS, added on 2026-09-07 after that audit:
-# their facts were read off the pristine forks on that date and are cited
-# there. APDe-MVS carries `status: pending` until its own audit lands;
-# TSAR-MVS is `excluded` (D30, 2026-09-07).
+# exception is APDe-MVS, added on 2026-09-07 after that audit: its facts were
+# read off the pristine fork on that date and are cited there. It carries
+# `status: pending` until its own audit lands. The two `excluded` forks,
+# DVP-MVS (D19-b) and TSAR-MVS (D30), were removed on 2026-11-30; see
+# THIRD_PARTY.md for the commits they were pinned at.
 # Pass vocabularies are from surveys/phase-survey.md § A and § E.6.
 # Converter variants and the normalized parameter set are from
 # surveys/param-survey.md § C and § E.
@@ -188,7 +189,7 @@ global_deviations:
       opencv_contrib, built static with
       BUILD_LIST=core,imgcodecs,imgproc,calib3d,cudev,highgui,viz,
       WITH_CUDA=ON, WITH_VTK=ON. PCL comes from Ubuntu's libpcl-dev and is
-      linked by HPM-MVS only. None of the thirteen methods was released against
+      linked by HPM-MVS only. None of the methods was released against
       this toolchain, so no measurement here is a measurement of the authors'
       binaries.
     affects: timing,memory,quality
@@ -257,7 +258,7 @@ global_deviations:
       points, 129.05 s to 14.75 s with every printed digit unchanged. The
       quality of a measurement is therefore unaffected and only the cost of
       taking it moves. That six-cloud check omitted CUMVS, which is the one
-      method of the fourteen writing ASCII PLY (F-074) and so the one the lean
+      method of those then in the manifest writing ASCII PLY (F-074) and so the one the lean
       reader declines; MVE_PCL_IO_FALLBACK was OFF, and its four
       outdoor-four-scene runs consequently failed to score. From c703dfb the
       option is ON: fast_ply is still tried first and still serves the nine
@@ -727,7 +728,7 @@ methods:
         (segment-anything, public vit_h / vit_b / vit_l checkpoints). When the
         folder is absent the binary prints one line and runs on an all-zero
         mask, which is the no-SAM path in the kernels (APD.cu:465, 621) - it
-        does not fail. Unlike DVP-MVS (D19-b, F-018) this preprocessing IS
+        does not fail. Unlike DVP-MVS's (D19-b, F-018) this preprocessing IS
         published and reconstructible, so the method can be measured with SAM
         as a timed `preprocess.sam` phase, or without it via `-s 0` - but never
         by accident. See F-028. Two costs attach to the with-SAM option:
@@ -1063,216 +1064,6 @@ methods:
           behaviour; see global_deviations for what each method writes.
         reversible: flag --no-debug-output
         affects: timing,io
-
-  - name: TSAR-MVS
-    path: methods/TSAR-MVS
-    upstream: https://github.com/ZhenlongYuan/TSAR-MVS
-    upstream_default_branch: main
-    upstream_base: 1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3
-    provenance: published-reference
-    provenance_note: >-
-      Yuan, Cao, Wang and Li, Pattern Recognition 154 (2024) 110565; the same
-      first author as DVP-MVS and MSP-MVS. Not an ACM-lineage method: it is a
-      fork of Gipuma (kysucix/gipuma) with gSLICr and ORUtils vendored in, and
-      it is not a stand-alone reconstruction method at all - it is a
-      REFINEMENT STAGE that reads a base method's depth and normal maps and
-      rewrites them ("a universal algorithm that can be extended to most MVS
-      methods", its README). DVP-MVS's release contains a "simplified TSAR-MVS
-      version" (F-018), so this is that code's ancestor.
-    paper: tsar_2308.09990v4.pdf
-    status: excluded
-    reason: >-
-      Excluded from the campaign by decision D30 (author, 2026-09-07), as
-      DVP-MVS was by D19-b. Added to the manifest on 2026-09-07 for provenance
-      and for the lineage chapter; it is the collection's only Gipuma-branch
-      member and DVP-MVS's ancestor (same first author). The release cannot
-      produce a point cloud on any platform without two Windows binaries that
-      ship WITHOUT SOURCE - `Fusion.exe` (the fusion stage; no fusion source
-      exists in the repository) and `data/TRAIN/APD.exe` (a modified APD-MVS,
-      which is what writes the `depths_geom.dmb` and `weak.png` files the
-      matcher reads, under names no released APD-MVS or ACM-family binary
-      produces) - and the paper's first contribution, the three-term
-      confidence, is commented out in the shipped matcher source (F-029 and
-      the apde-tsar-lineage survey). Measuring it would mean reconstructing a
-      pipeline the authors did not publish, on a base the paper never used.
-      The fork stays pristine at upstream-base; `deviations verify` enforces
-      zero own commits and `bench run` refuses to name it. It is used as an
-      RQ4 case study, alongside DVP-MVS, in the thesis. Everything below is
-      read off the pristine fork, not measured.
-    source_subdir: .
-    executable: build/gipuma
-    invocation: []
-    converter: null
-    output_ply: null
-    requires_equal_image_sizes: null   # not determined; per-reference invocation with one K per camera, never tested on mixed sizes
-    fork_sha: null
-    passes: {}
-    known_limitations:
-      - >-
-        NOT A STAND-ALONE METHOD. `main()` (main.cpp:1871-1896) runs weak
-        texture detection, gSLICr superpixel segmentation and then
-        `runGipuma`, which at main.cpp:1457-1476 reads
-        `<mslp_folder>/APD/<image id>/depths_geom.dmb` and `normals.dmb` as
-        its starting hypotheses, plus `<...>/weak.png` (main.cpp:1499). It
-        refines those and writes `TSAR_disp.dmb`, `TSAR_normals.dmb`,
-        `TSAR_normals.png` and `TSAR_results.txt`. There is no PatchMatch
-        initialisation from scratch and no fusion: the depth maps of a base
-        method are the input, and their runtime is therefore not this method's
-        runtime. Any comparison would be `base + TSAR`, with the base named.
-      - >-
-        BLOCKER 1 - the base method's binary is not published. Upstream
-        APD-MVS (`upstream-base` 95be7c9, main.cpp:117-133, 223-225) writes
-        `depths.dmb`, `normals.dmb`, `weak.bin` and debug `weak_<i>.jpg`, and
-        DELETES the three .dmb/.bin files after fusion; `depths_geom.dmb` is
-        the ACM-family name (cf. ACMMP main.cpp:244) and no ACM-family binary
-        writes a weak map at all. So no released base method produces the three
-        files TSAR-MVS reads. What does produce them is the committed
-        `data/TRAIN/APD.exe`, a Windows binary of a modified APD-MVS with no
-        source in the repository (and `data/TRAIN/delete.py`, which prunes an
-        `APD/` output tree, keeping the .ply files).
-      - >-
-        BLOCKER 2 - the fusion stage is not published. `x/*.sh` (13 ETH3D
-        scene scripts) invoke `./Fusion <mslp_folder> --num_consistent=
-        --reproj_error= --depth_diff= --angle= --used_list=`; the only
-        `Fusion` in the repository is `Fusion.exe`, a Windows binary. No
-        fusion source exists (`grep -rl Fusion *.cpp *.cu *.h` is empty). The
-        README points at the external `kysucix/fusibile` instead, which is
-        Gipuma's companion, not the authors' modified binary, so substituting
-        it would measure a different fusion than the paper's.
-      - >-
-        BLOCKER 3 - no converter, no documented input format, and the one input
-        the CLI names is never opened. `-krt_file` (the scripts pass
-        `images/dinoSR_par.txt`, a name inherited from Gipuma's Middlebury
-        example) serves only as the non-empty sentinel that selects the branch
-        at cameraGeometryUtils.h:234: readKRtFileMiddlebury (declared
-        fileIoUtils.h:111) ignores its `filename` parameter entirely and reads
-        `<mslp_folder>/cams/<i>_cam.txt` (MVSNet format) instead - and, taking
-        the camera vector BY VALUE, discards everything it parses except
-        depthMin / depthMax, so every camera keeps the identity projection
-        matrix (F-033). `<mslp_folder>/pair.txt` is read at
-        main.cpp:1352-1376. Nothing in the repository converts ETH3D or COLMAP
-        into that mixture, and no converter could supply the krt file, because
-        nothing reads it.
-      - >-
-        Invocation shape is incompatible with the harness's one-process-per-run
-        model: the authors' scripts (`scripts/*.sh`, `x/*.sh`) loop over the
-        scene's images and start one `gipuma` process per reference image, with
-        the full image list as positional arguments and the reference first
-        (main.cpp:762-765 collects every non-`-` argv as an image name); view
-        selection then maps pair.txt image ids onto argv positions
-        (main.cpp:1352-1376). `invocation` is left empty here because the
-        harness cannot express that argv, and inventing one would imply
-        the method can be run.
-      - >-
-        The scripts pass `--min_angle=$min_angle --max_angle=$max_angle` with
-        both variables UNSET (e.g. scripts/office.sh:44), i.e. literally
-        `--min_angle= --max_angle=`, and `./Fusion` likewise receives
-        `--num_consistent= 1` as two argv tokens. The released scripts do not
-        run as written.
-      - >-
-        Build (`build`, would be needed): `cuda_add_executable`
-        (CMakeLists.txt:84). The hardcoded
-        `-gencode arch=compute_52,code=sm_52` at CMakeLists.txt:37 is set in
-        CMAKE_CUDA_FLAGS, which FindCUDA's cuda_add_executable and
-        cuda_add_library never read - they read CUDA_NVCC_FLAGS - so the line
-        is INERT and the released tree builds at nvcc's default architecture,
-        which under CUDA 12.8 is sm_52 SASS plus compute_52 PTX that the driver
-        JITs on a newer GPU (F-035, correcting the earlier reading that the
-        binary was pinned to Maxwell SASS with no PTX). What remains true is
-        that the architecture cannot be chosen: -DCMAKE_CUDA_ARCHITECTURES has
-        no effect either, and only gSLICr gets an architecture on purpose,
-        through the one mechanism FindCUDA does honour - `OPTIONS -gencode
-        arch=compute_52,code=compute_52` (PTX only, CMakeLists.txt:77).
-        `-march=native` is set unconditionally for every non-MSVC build
-        (CMakeLists.txt:11), and again in the release flags (:45), not only
-        under GNUCXX as in the ACM forks, so a fleet binary would be
-        host-specific. CUDA 6.0 / OpenCV 2.4 era code with
-        `CMAKE_CUDA_STANDARD 11`.
-      - >-
-        The paper's first contribution is disabled in the released source. The
-        three-term confidence of Eq. (1) is commented out at gipuma.cu:1200 and
-        the live line 1201 computes only two of its three terms (it drops the
-        min / second-min ratio); the `n_aggr > eta` gate that would use it,
-        with the paper's eta = 0.8, is commented out at gipuma.cu:1204-1206, so
-        the confidence is computed and then never used to reject anything
-        (F-045). This is the same pattern as DVP-MVS, whose depth-edge prior is
-        commented out in its release (F-018) - and DVP-MVS descends from this
-        code, which makes it a three-release pattern with one first author.
-      - >-
-        The repository ships build detritus and undistributable artefacts:
-        `gipuma.exe`, `Fusion.exe`, `data/TRAIN/APD.exe`, an MSVC
-        `out/build/x64-Debug/` tree, and `data/使用守则.docx`. `main.cpp` and
-        `gipuma.cu` are ISO-8859/GBK, not UTF-8 (`file` reports "ISO-8859
-        text"), so UTF-8 tooling treats them as binary - `grep` skips them
-        unless forced with `-a`.
-      - >-
-        `readDepthDmb` / `readNormalDmb` results are used without checking
-        (main.cpp:1474-1489 indexes `ref_normal(y, x)` immediately), so a
-        missing base-method depth map is a crash, not a diagnostic.
-      - >-
-        Its stage vocabulary does not map onto `canonical_passes`, which was
-        derived from the ten campaign methods: TSAR-MVS runs weak-texture
-        detection, superpixel generation, an upsampling PatchMatch, a
-        disparity-continuity pass and a large-textureless-area RANSAC
-        (main.cpp:373, 599, 1492, 1495, 1519). `passes` is therefore empty
-        rather than forced into names that would misdescribe it.
-      - >-
-        Fork is pristine at upstream main (2025-10-05, "Update README.md");
-        upstream carries no tags and no release. Its history includes
-        `Delete =`, `Delete 10]` and `Delete 参数.txt`, i.e. accidental
-        uploads.
-    harness_deviations: []
-
-  - name: DVP-MVS
-    path: methods/DVP-MVS
-    upstream: https://github.com/ZhenlongYuan/DVP-MVS
-    upstream_default_branch: main
-    upstream_base: 5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9
-    provenance: published-reference
-    paper: 2412.11578v1.pdf
-    status: excluded
-    reason: >-
-      Dropped from the measurement campaign: the release does not implement the
-      paper. It requires three input folders nothing in the repository
-      produces - <dense>/dep/*.dmb (Depth-Anything-V2 monocular depth, inverted
-      as 255-dep), <dense>/sfm/*.txt and <dense>/MVS4/*.dmb - with no
-      checkpoint named, no inference script and no documented export
-      convention, so the authors' configuration cannot be reconstructed. Its
-      main loop also stops one round early (main.cpp:450), so the finest scale
-      is never reached and the output is always at least 2x downsampled;
-      CheckImages() is commented out; label_host is left uninitialised on the
-      normal path before being cudaMemcpy'd as int (a latent crash). The fork
-      stays PRISTINE at upstream/main - zero commits after upstream-base - and
-      `deviations verify` enforces that. It is documented in the thesis as an
-      excluded method, not measured.
-    source_subdir: .
-    executable: build/APD
-    invocation: ["{executable}", "{dataset_dir}"]
-    invocation_optional_args: ["{gpu_index}"]
-    converter: colmap2mvsnet.py
-    output_ply: APD/APD.ply
-    requires_equal_image_sizes: null   # CheckImages() is commented out upstream; would have to be determined empirically
-    fork_sha: null
-    passes:
-      FIRST_INIT: init
-      REFINE_INIT: refine
-      REFINE_ITER: geometric
-    known_limitations:
-      - Not built by the Dockerfile and not present in the v0 harness.
-      - >-
-        CMakeLists.txt:9 hardcodes a Windows OpenCV_DIR (E:/opencv-4.2.0/...),
-        depends on Boost.Filesystem (not in the image), targets sm_80 through
-        cuda_add_executable, and requires -std=c++11 under CUDA 12.8/clang-18.
-      - >-
-        main.cpp:31 contains a hardcoded debug condition
-        (ref_image_id == 93 && iteration == 13). Upstream; left as is.
-      - >-
-        Its converter is byte-identical to APD-MVS's (variant D) and still
-        calls np.asscalar, removed in NumPy 1.23.
-      - >-
-        Would need a preprocess.mono_depth phase that no other method needs;
-        the README does not say whether the paper's runtimes include inference.
-    harness_deviations: []
 
   - name: CUMVS
     path: methods/cuda-multi-view-stereo

@@ -27,10 +27,10 @@ PROVENANCES = ("published-reference", "third-party-optimization", "own")
 # `status:` in methods.yaml. Absent means `active`. Only an `active` method may
 # appear in an experiment spec: `pending` is a fork that is in the manifest for
 # provenance but has not been audited, built or instrumented yet, and
-# `excluded` is a release that will never be measured (DVP-MVS by D19-b,
-# TSAR-MVS by D30). The difference between the two is what the verifier demands
-# of the fork — a pending fork is expected to grow audit commits, an excluded
-# one must stay pristine.
+# `excluded` is a release that will never be measured (none today; DVP-MVS
+# and TSAR-MVS were, by D19-b and D30, until their removal). The difference
+# between the two is what the verifier demands of the fork — a pending fork is
+# expected to grow audit commits, an excluded one must stay pristine.
 STATUSES = ("active", "pending", "excluded")
 MEASURABLE_STATUSES = ("active",)
 

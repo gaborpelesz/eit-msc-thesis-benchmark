@@ -52,6 +52,24 @@ def with_borrower(manifest):
     return data
 
 
+EXCLUDED = "excluded-method"
+
+
+def with_excluded(manifest):
+    """A copy of the manifest plus a synthetic `status: excluded` method.
+
+    No checked-in method is excluded today (DVP-MVS and TSAR-MVS were, until
+    they were removed), but the status stays supported.
+    """
+    import copy
+
+    data = copy.deepcopy(manifest)
+    entry = copy.deepcopy(next(e for e in data["methods"] if e["name"] == "ACMH"))
+    entry.update(name=EXCLUDED, status="excluded", reason="Synthetic test entry.")
+    data["methods"].append(entry)
+    return data
+
+
 @pytest.fixture(scope="session")
 def borrowing_manifest(manifest):
     return with_borrower(manifest)

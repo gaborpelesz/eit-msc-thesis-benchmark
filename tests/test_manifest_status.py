@@ -27,12 +27,13 @@ def test_every_manifest_status_is_in_the_vocabulary(manifest):
 
 def test_a_method_that_is_not_measurable_says_why(manifest):
     unmeasurable = [e for e in manifest["methods"] if not mf.is_measurable(e)]
-    assert unmeasurable, "DVP-MVS is excluded from the campaign (D19-b, F-018)"
+    assert unmeasurable, "APDe-MVS is pending"
     for entry in unmeasurable:
         assert str(entry.get("reason", "")).strip(), entry["name"]
 
 
 def test_the_excluded_method_is_the_one_the_decision_log_names(manifest):
     excluded = sorted(e["name"] for e in manifest["methods"] if mf.status(e) == "excluded")
-    # DVP-MVS: D19-b (2026-09-05). TSAR-MVS: D30 (2026-09-07).
-    assert excluded == ["DVP-MVS", "TSAR-MVS"], "a new exclusion needs a decision-log entry"
+    # DVP-MVS (D19-b) and TSAR-MVS (D30) were excluded until their removal
+    # on 2026-11-30.
+    assert excluded == [], "a new exclusion needs a decision-log entry"

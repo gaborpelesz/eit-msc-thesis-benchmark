@@ -35,8 +35,6 @@ SHORT = {
     "APD-MVS": "APD",
     "APDe-MVS": "APDe",
     "DPE-MVS": "DPE",
-    "TSAR-MVS": "TSAR",
-    "DVP-MVS": "DVP",
 }
 
 ALL = "✓"

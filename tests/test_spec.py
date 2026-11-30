@@ -61,9 +61,11 @@ def test_shards_are_disjoint_and_complete(write_spec, spec_dict, manifest):
 
 
 def test_excluded_method_is_refused(write_spec, spec_dict, manifest):
-    spec_dict["methods"] = ["ACMH", "DVP-MVS"]
+    from conftest import EXCLUDED, with_excluded
+
+    spec_dict["methods"] = ["ACMH", EXCLUDED]
     with pytest.raises(sp.SpecError, match="excluded from the campaign"):
-        sp.load(write_spec(spec_dict), manifest)
+        sp.load(write_spec(spec_dict), with_excluded(manifest))
 
 
 def test_pending_method_is_refused(write_spec, spec_dict, manifest):

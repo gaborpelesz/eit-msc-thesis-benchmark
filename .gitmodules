@@ -22,9 +22,6 @@
 [submodule "methods/DPE-MVS"]
 	path = methods/DPE-MVS
 	url = https://github.com/gaborpelesz/DPE-MVS.git
-[submodule "methods/DVP-MVS"]
-	path = methods/DVP-MVS
-	url = https://github.com/gaborpelesz/DVP-MVS.git
 [submodule "methods/HPM-MVS"]
 	path = methods/HPM-MVS
 	url = https://github.com/gaborpelesz/HPM-MVS.git
@@ -34,9 +31,6 @@
 [submodule "methods/MP-MVS"]
 	path = methods/MP-MVS
 	url = https://github.com/gaborpelesz/MP-MVS.git
-[submodule "methods/TSAR-MVS"]
-	path = methods/TSAR-MVS
-	url = https://github.com/gaborpelesz/TSAR-MVS.git
 [submodule "methods/cuda-multi-view-stereo"]
 	path = methods/cuda-multi-view-stereo
 	url = https://github.com/gaborpelesz/cuda-multi-view-stereo.git

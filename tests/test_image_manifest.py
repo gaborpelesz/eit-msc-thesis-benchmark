@@ -23,15 +23,14 @@ def test_the_manifest_describes_every_method_in_the_yaml(document, manifest):
     names = [m["name"] for m in document["methods"]]
     assert names == sorted(m["name"] for m in manifest["methods"])
     excluded = [m for m in document["methods"] if m["status"] == "excluded"]
-    # DVP-MVS: D19-b. TSAR-MVS: D30.
-    assert sorted(m["name"] for m in excluded) == ["DVP-MVS", "TSAR-MVS"]
+    assert excluded == []  # DVP-MVS and TSAR-MVS were removed (2026-11-30)
     for method in document["methods"]:
         assert len(method["fork_sha"]) == 40
         assert method["dirty"] in (True, False)
         entry = next(e for e in manifest["methods"] if e["name"] == method["name"])
         if method["converter"]["kind"] == "none":
-            # Nothing to hash: TSAR-MVS ships neither a converter nor an
-            # initializer. Only a method that may never be run may look like
+            # Nothing to hash: a release that ships neither a converter nor
+            # an initializer. Only a method that may never be run may look like
             # this — a runnable one has to have something to prepare input with.
             assert not mf.is_measurable(entry)
             assert method["converter"]["sha256"] is None

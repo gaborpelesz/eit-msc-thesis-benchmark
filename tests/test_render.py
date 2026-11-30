@@ -84,14 +84,6 @@ def test_every_manifest_method_appears(manifest_module, document):
             assert tex.escape(name) in artefact or name in artefact
 
 
-def test_excluded_method_is_rendered_with_zero_commits(document):
-    excluded = [m for m in document["methods"] if m["status"] == "excluded"]
-    assert excluded, "DVP-MVS is excluded from the campaign (D19-b, F-018)"
-    for method in excluded:
-        assert method["fork_deviations"] == []
-        assert "pristine fork, excluded from the campaign" in rd.tex_deviations(document)
-
-
 def test_provenance_is_stated_for_every_method(document):
     for method in document["methods"]:
         assert method["provenance"] in mf.PROVENANCES
@@ -164,7 +156,6 @@ def test_tex_rows_have_the_declared_column_count(document):
 def test_class_counts(document):
     counts = {m["name"]: rd.class_counts(m) for m in document["methods"]}
     assert set(counts["CUMVS"]) <= set(mf.CLASSES_ALLOWED_IN_FOREIGN_FORK)
-    assert sum(counts["DVP-MVS"].values()) == 0
 
 
 def test_generated_tex_has_balanced_braces(document):

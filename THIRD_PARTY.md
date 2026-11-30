@@ -17,8 +17,6 @@ repository holds only a pointer (a commit SHA) to each one.
 | `APD-MVS` | https://github.com/whoiszzj/APD-MVS | Zhaojie Zeng | MIT |
 | `APDe-MVS` | https://github.com/whoiszzj/APDe-MVS | Zhaojie Zeng | MIT |
 | `DPE-MVS` | https://github.com/M3phist0/DPE-MVS | ckh0715 | MIT |
-| `DVP-MVS` | https://github.com/ZhenlongYuan/DVP-MVS | see upstream `LICENSE` | MIT |
-| `TSAR-MVS` | https://github.com/ZhenlongYuan/TSAR-MVS | see upstream `LICENSE` | GPL-3.0 |
 | `HPM-MVS` | https://github.com/CLinvx/HPM-MVS | upstream authors | none stated |
 | `HPM-MVS_plusplus` | https://github.com/CLinvx/HPM-MVS_plusplus | upstream authors | none stated |
 | `MP-MVS` | https://github.com/RongxuanTan/MP-MVS | upstream authors | none stated |
@@ -33,8 +31,13 @@ library and model weights, derived (per its README) from
 xiongzhu666/Sky-Segmentation-and-Post-processing, which also has no license.
 The harness builds MP-MVS without them (`USE_NCNN=OFF`).
 
-The `TSAR-MVS` fork is excluded from measurement and is not built by the
-`Dockerfile`.
+DVP-MVS and TSAR-MVS were never measured, and their submodules were removed
+on 2026-11-30. Their forks stay public: `gaborpelesz/DVP-MVS` at
+`5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9` (upstream
+https://github.com/ZhenlongYuan/DVP-MVS, MIT) and `gaborpelesz/TSAR-MVS` at
+`1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3` (upstream
+https://github.com/ZhenlongYuan/TSAR-MVS, GPL-3.0). Statements about their
+code in the thesis refer to those commits.
 
 ## Evaluator (`eth3d/multi-view-evaluation/`)
 

@@ -33,8 +33,7 @@ rather than in a fork. `global_deviations:` records what applies to every
 method (Docker toolchain, CUDA architecture target, debug-output flag and
 phase timer). There is one configuration, `author`: every method prepares its
 input with the converter its fork ships, and a method that ships none names the
-method whose converter it borrows with `converter_source:` (Quorum MVS borrows
-ACMM's). `DEVIATIONS.md`, `deviations.json` and
+method whose converter it borrows with `converter_source:`. `DEVIATIONS.md`, `deviations.json` and
 `deviations.tex` are generated from it and must never be hand-edited.
 
 `deviations verify` is the gate in front of every benchmark run. **A

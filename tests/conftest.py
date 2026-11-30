@@ -18,6 +18,45 @@ def manifest():
     return mf.load(MANIFEST_PATH)
 
 
+BORROWER = "borrower"
+
+
+def with_borrower(manifest):
+    """A copy of the manifest plus a synthetic method that ships no converter
+    and borrows ACMM's (`converter_source: ACMM`).
+
+    No checked-in method borrows a converter today, but the mechanism stays
+    supported, so it is exercised on this entry. It reuses ACMM's fork
+    directory, which keeps every path it names real.
+    """
+    import copy
+
+    data = copy.deepcopy(manifest)
+    acmm = next(e for e in data["methods"] if e["name"] == "ACMM")
+    entry = copy.deepcopy(acmm)
+    entry.update(
+        name=BORROWER,
+        converter=None,
+        converter_source="ACMM",
+        harness_deviations=[
+            {
+                "class": "interface",
+                "description": "Ships no converter; ACMM's shipped converter "
+                "prepares its input unchanged.",
+                "reversible": "no",
+                "affects": "none",
+            }
+        ],
+    )
+    data["methods"].append(entry)
+    return data
+
+
+@pytest.fixture(scope="session")
+def borrowing_manifest(manifest):
+    return with_borrower(manifest)
+
+
 @pytest.fixture
 def spec_dict(tmp_path):
     return {

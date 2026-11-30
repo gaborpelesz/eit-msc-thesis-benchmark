@@ -8,6 +8,8 @@ from bench import spec as sp
 from bench import store as st
 from deviations import manifest as mf
 
+from conftest import BORROWER
+
 ROOT = mf.repo_root(mf.default_manifest_path().parent)
 
 
@@ -205,15 +207,18 @@ def test_only_normalizations_the_invocation_carries_are_in_force(
     assert st.active_normalizations(manifest, cumvs_entry, spec, cumvs) == []
 
 
-def test_a_borrowed_converter_is_recorded_as_the_lenders_file(write_spec, spec_dict, manifest):
-    """Quorum MVS ships no converter and runs ACMM's: the record names the file
-    that ran and its hash, and says whose it is."""
-    spec_dict["methods"] = ["quorum-mvs", "ACMM"]
+def test_a_borrowed_converter_is_recorded_as_the_lenders_file(
+    write_spec, spec_dict, borrowing_manifest
+):
+    """A method that ships no converter and runs ACMM's: the record names the
+    file that ran and its hash, and says whose it is."""
+    manifest = borrowing_manifest
+    spec_dict["methods"] = [BORROWER, "ACMM"]
     spec = sp.load(write_spec(spec_dict), manifest)
     runs = sp.expand(spec)
-    quorum = next(r for r in runs if r.method == "quorum-mvs")
+    borrower = next(r for r in runs if r.method == BORROWER)
     acmm = next(r for r in runs if r.method == "ACMM")
-    record = st.converter_record(spec, sp.method_entry(manifest, "quorum-mvs"), quorum, ROOT)
+    record = st.converter_record(spec, sp.method_entry(manifest, BORROWER), borrower, ROOT)
     lender = st.converter_record(spec, sp.method_entry(manifest, "ACMM"), acmm, ROOT)
     assert record["kind"] == "borrowed" and record["borrowed_from"] == "ACMM"
     assert lender["kind"] == "fork" and lender["borrowed_from"] is None

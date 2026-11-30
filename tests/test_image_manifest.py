@@ -9,6 +9,8 @@ from bench import fingerprint as fp
 from bench import image_manifest as imf
 from deviations import manifest as mf
 
+from conftest import BORROWER
+
 ROOT = mf.repo_root(mf.default_manifest_path().parent)
 
 
@@ -40,14 +42,19 @@ def test_the_manifest_describes_every_method_in_the_yaml(document, manifest):
     # source, which is the only thing the host can hash.
     assert cumvs["converter"]["kind"] == "initializer_source"
     assert cumvs["converter"]["path"].endswith("samples/app_initialize_ETH3D.cpp")
-    # Quorum MVS ships no converter and borrows ACMM's: the binding covers the
-    # file that actually prepares its input.
-    quorum = next(m for m in document["methods"] if m["name"] == "quorum-mvs")
+
+
+
+def test_a_borrowed_converter_binds_the_lenders_file(borrowing_manifest):
+    # A method that ships no converter and borrows ACMM's: the binding covers
+    # the file that actually prepares its input.
+    document = imf.compute(ROOT, borrowing_manifest)
+    borrower = next(m for m in document["methods"] if m["name"] == BORROWER)
     acmm = next(m for m in document["methods"] if m["name"] == "ACMM")
-    assert quorum["converter"]["kind"] == "borrowed"
-    assert quorum["converter"]["borrowed_from"] == "ACMM"
-    assert quorum["converter"]["path"] == acmm["converter"]["path"]
-    assert quorum["converter"]["sha256"] == acmm["converter"]["sha256"]
+    assert borrower["converter"]["kind"] == "borrowed"
+    assert borrower["converter"]["borrowed_from"] == "ACMM"
+    assert borrower["converter"]["path"] == acmm["converter"]["path"]
+    assert borrower["converter"]["sha256"] == acmm["converter"]["sha256"]
 
 
 def test_the_manifest_hashes_the_build_inputs(document):

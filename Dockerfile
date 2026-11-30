@@ -215,30 +215,7 @@ RUN cd /sota/DPE-MVS/DPE-MVS \
       -DCMAKE_CUDA_FLAGS=-DBENCH_PHASES=${BENCH_PHASES} \
     && cmake --build build
 
-# Quorum MVS, the thesis author's own method (`provenance: own`). Not a fork, so
-# it has no upstream stanza above it; it builds exactly like the forks do, and
-# deliberately with the same BENCH_PHASES switch. Its src/timing/bench_timer.h is
-# md5-identical to ACMH's and ACMMP's copies, so omitting the flag here would
-# leave the own method carrying the phase timer while the ten forks honour the
-# switch -- a timing asymmetry in its own favour, in exactly the comparison this
-# thesis is built on.
-#
-# The submodule is PRIVATE. `docker build` reads the checked-out working tree, so
-# this layer only builds for someone who could clone it; for anyone else the COPY
-# fails loudly rather than silently producing an image with thirteen methods.
-COPY methods/quorum-mvs/ /sota/quorum-mvs/
-RUN cd /sota/quorum-mvs \
-    && cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_C_COMPILER=clang-18 \
-      -DCMAKE_CXX_COMPILER=clang++-18 \
-      -DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCH} \
-      -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.8/bin/nvcc \
-      -DCMAKE_CUDA_HOST_COMPILER=clang++-18 \
-      -DCMAKE_CXX_FLAGS=-DBENCH_PHASES=${BENCH_PHASES} \
-      -DCMAKE_CUDA_FLAGS=-DBENCH_PHASES=${BENCH_PHASES} \
-    && cmake --build build
-
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.11.14 /uv /uvx /bin/
 
 # ETH3D evaluator, the gaborpelesz/multi-view-evaluation fork of upstream
 # ETH3D/multi-view-evaluation, pinned by the submodule. The fork's own
@@ -274,7 +251,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 # names MPI::MPI_C in VTK::mpi's link interface and ships nothing that defines
 # it, so PCL's `io` component will not configure without MPI's cmake package
 # present. Only the evaluator below needs it, and putting it in `base` would
-# invalidate the Eigen, OpenCV and fourteen method layers on a change that
+# invalidate the Eigen, OpenCV and method layers on a change that
 # concerns none of them.
 RUN apt update && apt install -y --no-install-recommends mpi-default-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -293,13 +270,11 @@ RUN cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
 # APD-MVS's algorithm re-engineered inside CUMVS's production frontend, and
 # reported as neither. Built exactly like CUMVS above (same CMake project
 # layout, same OpenCV with cudev and viz, same flags as its repository's own
-# Dockerfile), with the same BENCH_PHASES switch for the reason given at Quorum
-# MVS. It comes after the evaluator, not with the other methods, so adding it
+# Dockerfile), with the same BENCH_PHASES switch as every fork, so that it
+# never carries the phase timer while the forks honour the switch. It comes after the evaluator, not with the other methods, so adding it
 # (and moving its gitlink later) rebuilds no earlier layer: every fork and the
 # evaluator stay cache hits. The source is the checked-out submodule, so
 # `bench image-manifest` records its HEAD and dirty state from the same tree.
-# The submodule is PRIVATE; for anyone who cannot clone it the COPY fails
-# loudly, as for Quorum MVS.
 COPY methods/production-apd-mvs/ /sota/production-apd-mvs/
 RUN cd /sota/production-apd-mvs \
     && cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \

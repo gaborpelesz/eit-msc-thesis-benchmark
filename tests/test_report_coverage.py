@@ -14,7 +14,7 @@ MANIFEST = {
     "canonical_phases": ["input_load", "patchmatch", "fusion", "preprocess.convert"],
     "methods": [
         {"name": "ACMM", "provenance": "published-reference"},
-        {"name": "quorum-mvs", "provenance": "own"},
+        {"name": "own-method", "provenance": "own"},
     ],
 }
 
@@ -56,7 +56,7 @@ def campaigns():
                 ),
             ],
         ),
-        campaign("q", [record("quorum-mvs", ["run", "patchmatch", "fusion", "typo_phase"])]),
+        campaign("q", [record("own-method", ["run", "patchmatch", "fusion", "typo_phase"])]),
     ]
 
 
@@ -68,7 +68,7 @@ def marks(table):
 
 def test_marks_all_some_and_none(campaigns):
     table = cv.coverage_table(campaigns, MANIFEST)
-    assert table.head == ["phase", "ACMM", "Quorum"]
+    assert table.head == ["phase", "ACMM", "own-method"]
     rows = marks(table)
     assert rows["run"] == [cv.ALL, cv.ALL]
     assert rows["input_load"] == [cv.SOME, "–"]
@@ -78,7 +78,7 @@ def test_marks_all_some_and_none(campaigns):
 
 def test_only_ok_author_runs_and_method_phases_are_read(campaigns):
     runs, counts, _ = cv.coverage(campaigns)
-    assert runs == {"ACMM": 3, "quorum-mvs": 1}
+    assert runs == {"ACMM": 3, "own-method": 1}
     assert "odd_phase" not in counts["ACMM"]
     assert "preprocess.convert" not in set().union(*counts.values())
     assert "preprocess.convert" not in marks(cv.coverage_table(campaigns, MANIFEST))

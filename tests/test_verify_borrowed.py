@@ -12,6 +12,8 @@ import pytest
 from deviations import manifest as mf
 from deviations import verify as vf
 
+from conftest import BORROWER
+
 ROOT = mf.repo_root(mf.default_manifest_path().parent)
 
 
@@ -21,12 +23,13 @@ def _failures(manifest, entry, capsys):
     return report.failures, capsys.readouterr().out
 
 
-def _quorum(manifest):
-    return copy.deepcopy(next(e for e in manifest["methods"] if e["name"] == "quorum-mvs"))
+def _borrower(manifest):
+    return copy.deepcopy(next(e for e in manifest["methods"] if e["name"] == BORROWER))
 
 
-def test_the_manifest_as_checked_in_passes(manifest, capsys):
-    failures, out = _failures(manifest, _quorum(manifest), capsys)
+def test_a_disclosed_borrowing_passes(borrowing_manifest, capsys):
+    manifest = borrowing_manifest
+    failures, out = _failures(manifest, _borrower(manifest), capsys)
     assert failures == 0, out
     assert "borrowed converter: ACMM/colmap2mvsnet_acm.py" in out
 
@@ -40,17 +43,18 @@ def test_the_manifest_as_checked_in_passes(manifest, capsys):
         ({"harness_deviations": []}, "no harness deviation names `ACMM`"),
     ],
 )
-def test_each_condition_is_enforced(manifest, capsys, change, message):
-    entry = dict(_quorum(manifest), **change)
+def test_each_condition_is_enforced(borrowing_manifest, capsys, change, message):
+    manifest = borrowing_manifest
+    entry = dict(_borrower(manifest), **change)
     failures, out = _failures(manifest, entry, capsys)
     assert failures >= 1
     assert message in out
 
 
-def test_a_lender_whose_file_is_missing_fails(manifest, capsys):
-    data = copy.deepcopy(manifest)
+def test_a_lender_whose_file_is_missing_fails(borrowing_manifest, capsys):
+    data = copy.deepcopy(borrowing_manifest)
     acmm = next(e for e in data["methods"] if e["name"] == "ACMM")
     acmm["converter"] = "no_such_converter.py"
-    failures, out = _failures(data, _quorum(data), capsys)
+    failures, out = _failures(data, _borrower(data), capsys)
     assert failures == 1
     assert "no_such_converter.py does not exist" in out

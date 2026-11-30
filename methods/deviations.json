@@ -30,7 +30,7 @@
     {
       "affects": "timing",
       "class": "build",
-      "description": "ETH3D evaluator. Scoring runs against the gaborpelesz fork of ETH3D/multi-view-evaluation rather than upstream, built CMAKE_BUILD_TYPE=Release with MVE_PCL_IO_FALLBACK=ON, MVE_LTO=OFF and the fork's MVE_NATIVE_ARCH default (ON). ThinLTO is off because the image carries no llvm-ar/llvm-ranlib, so CMake's IPO probe fails and skips it silently; the flag is set explicitly so the build stops requesting an optimisation it does not receive. Every number below was measured on a non-LTO binary. The fork changes only how fast the scoring runs: it adds a lean PLY reader in place of PCL's general one, parallelises the grid build, and raises -O2 to -O3 with ThinLTO, and its own gate hashes the twelve per-point classification clouds as well as the four printed result lines. Independently re-verified here on six real campaign clouds (6.1M to 40.2M points, Quorum MVS / APD-MVS / ACMMP / MP-MVS) at the campaign's own tolerances: max absolute difference 0.000e+00 over all 90 cells, 398.4 s to 51.0 s end to end; and inside the campaign image on delivery_area at 43.7M points, 129.05 s to 14.75 s with every printed digit unchanged. The quality of a measurement is therefore unaffected and only the cost of taking it moves. That six-cloud check omitted CUMVS, which is the one method of the fourteen writing ASCII PLY (F-074) and so the one the lean reader declines; MVE_PCL_IO_FALLBACK was OFF, and its four outdoor-four-scene runs consequently failed to score. From c703dfb the option is ON: fast_ply is still tried first and still serves the nine binary-writing methods, and PCL's general reader is reached only for what it declines. Two gates were run on this host and image before the switch was accepted -- the ON build reproduces all fifteen printed cells of the upstream evaluator's stored CUMVS delivery_area scores (f1@2cm 0.859716), and matches the OFF build cell for cell on a binary cloud. The first of those is also the MVE_NATIVE_ARCH re-gate that the fork's CMakeLists asks for on any host whose baseline ISA lacks FMA, which had not been done on x86-64 until now. MVE_NATIVE_ARCH=ON means the built layer is valid only on the ISA it was compiled on -- the fork's CMakeLists documents that this program is not invariant to FMA contraction -- which the campaign's hardware-fingerprint binding already enforces. No campaign predating the swap needs rescoring, but a campaign must not mix evaluator builds.",
+      "description": "ETH3D evaluator. Scoring runs against the gaborpelesz fork of ETH3D/multi-view-evaluation rather than upstream, built CMAKE_BUILD_TYPE=Release with MVE_PCL_IO_FALLBACK=ON, MVE_LTO=OFF and the fork's MVE_NATIVE_ARCH default (ON). ThinLTO is off because the image carries no llvm-ar/llvm-ranlib, so CMake's IPO probe fails and skips it silently; the flag is set explicitly so the build stops requesting an optimisation it does not receive. Every number below was measured on a non-LTO binary. The fork changes only how fast the scoring runs: it adds a lean PLY reader in place of PCL's general one, parallelises the grid build, and raises -O2 to -O3 with ThinLTO, and its own gate hashes the twelve per-point classification clouds as well as the four printed result lines. Independently re-verified here on six real campaign clouds (6.1M to 40.2M points, APD-MVS / ACMMP / MP-MVS and a since-removed private method) at the campaign's own tolerances: max absolute difference 0.000e+00 over all 90 cells, 398.4 s to 51.0 s end to end; and inside the campaign image on delivery_area at 43.7M points, 129.05 s to 14.75 s with every printed digit unchanged. The quality of a measurement is therefore unaffected and only the cost of taking it moves. That six-cloud check omitted CUMVS, which is the one method of the fourteen writing ASCII PLY (F-074) and so the one the lean reader declines; MVE_PCL_IO_FALLBACK was OFF, and its four outdoor-four-scene runs consequently failed to score. From c703dfb the option is ON: fast_ply is still tried first and still serves the nine binary-writing methods, and PCL's general reader is reached only for what it declines. Two gates were run on this host and image before the switch was accepted -- the ON build reproduces all fifteen printed cells of the upstream evaluator's stored CUMVS delivery_area scores (f1@2cm 0.859716), and matches the OFF build cell for cell on a binary cloud. The first of those is also the MVE_NATIVE_ARCH re-gate that the fork's CMakeLists asks for on any host whose baseline ISA lacks FMA, which had not been done on x86-64 until now. MVE_NATIVE_ARCH=ON means the built layer is valid only on the ISA it was compiled on -- the fork's CMakeLists documents that this program is not invariant to FMA contraction -- which the campaign's hardware-fingerprint binding already enforces. No campaign predating the swap needs rescoring, but a campaign must not mix evaluator builds.",
       "evidence": "benchmark/Dockerfile; benchmark/eth3d/perf-harness/README.md; F-073 verify block",
       "reversible": false,
       "status": "active"
@@ -1257,54 +1257,6 @@
       "status": "active",
       "upstream": "https://github.com/fixstars/cuda-multi-view-stereo",
       "upstream_base": "2efda9410ced0806b8f0ee3735cd5f14a6d4c99f"
-    },
-    {
-      "fork_deviations": [],
-      "fork_sha": "27021473c69f8ff36186b6f126d4704ec95656d1",
-      "harness_deviations": [
-        {
-          "affects": "timing,io",
-          "class": "normalization",
-          "description": "`--with-colour` is passed. The five published methods measured alongside it write red/green/blue as part of fusion, so their clouds carry colour and theirs is the cost of producing it; this method's fusion emits geometry only and reads colour back on the host in a separate pass, which is off by default. Left off, it would be doing strictly less work than the methods it is timed against, and the comparison would favour it for a reason that has nothing to do with the algorithm. Measured cost of the pass: delivery_area 228.136 s with against 228.493 s without (inside the 0.000058 F1 seed noise band for this configuration, i.e. not resolvable), pipes 53.272 s against 53.093 s. It also makes the clouds visually comparable, which the geometry-only output is not.",
-          "reversible": "flag omit --with-colour"
-        },
-        {
-          "affects": "quality,timing",
-          "class": "interface",
-          "description": "IT SHIPS NO CONVERTER. ACMM's shipped converter, benchmark/methods/ACMM/colmap2mvsnet_acm.py (/sota/ACMM/ in the image), prepares its input, unchanged and with the same arguments ACMM's own preprocessing gets (`converter_source: ACMM`, author's decision 2026-10-18). It therefore reads the same pair.txt and the same re-encoded images as ACMM: on ETH3D that converter re-encodes every `*.JPG` (its `endswith(\".jpg\")` copy test is case-sensitive, colmap2mvsnet_acm.py:447), as every shipped converter of the baselines does. Its reader accepts the ACM cam-file variant (quorum-mvs docs/03-io-contract.md:53). Until 2026-10-18 the harness's own colmap2mvsnet_acm_perf prepared it instead; that converter byte-copied the JPEGs and scored views differently (unique rather than duplicate track counting), so the quorum-v1 and quorum-v2 records were made from original pixels and a different view selection than any baseline's, and are not input-comparable with campaign-01/02. The run record names the file that ran (`converter.kind: borrowed`, `borrowed_from: ACMM`, path, sha256).",
-          "reversible": false
-        },
-        {
-          "affects": "timing,memory,quality",
-          "class": "normalization",
-          "description": "--num-source-views 20, against a shipped default of 10. 20 is the pair.txt list-length cap the baselines' converters write (min(20, N-1)), so this lets the method read the whole list its converter wrote, as the baselines do; the value is a run-time flag, not a rebuild.",
-          "reversible": "flag --num-source-views 10"
-        },
-        {
-          "affects": "timing,quality",
-          "class": "interface",
-          "description": "--levels by width: 4 at 3200 (every number measured before 2026-10-05) and 3 at 1600, from `width_params`. With --size-bound 500 the pyramid of a 1600-wide image halves only to three levels above the floor, so the binary refuses --levels 4 at that width (exit 2 at start-up, quorum-v1-shakedown, 2026-10-05: \"--levels 4 but image 0 halves to 3 level(s) above the 500 px floor\"). Author, 2026-10-05.",
-          "reversible": false
-        },
-        {
-          "affects": "none",
-          "class": "interface",
-          "description": "The harness supplies the seed. --seed is a required argument with no default, and the invocation passes the run's repeat index, so the repeats of one (method, scene, width, configuration) are independent draws rather than N re-measurements of one, and re-running the specification reproduces the same seeds.",
-          "reversible": false
-        },
-        {
-          "affects": "none",
-          "class": "normalization",
-          "description": "R-EXP-11 (debug artefact output off) needs no action for this method: it writes no debug artefacts and the run fails if the timed region opens any file for writing. The harness must NOT pass --no-debug-output to it -- the binary rejects unknown flags.",
-          "reversible": false
-        }
-      ],
-      "name": "quorum-mvs",
-      "path": "benchmark/methods/quorum-mvs",
-      "provenance": "own",
-      "status": "active",
-      "upstream": null,
-      "upstream_base": null
     },
     {
       "fork_deviations": [],

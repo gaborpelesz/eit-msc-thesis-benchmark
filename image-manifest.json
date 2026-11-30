@@ -1,13 +1,13 @@
 {
   "dockerfile": {
     "path": "benchmark/Dockerfile",
-    "sha256": "738f45472dd396e373918b82e101a277fcffdeea0d730fda3cc8071d9d5bab3f"
+    "sha256": "c9773b82e222f4a31ddb40f906b4bde01bf7b6a3c92c00c068a0ba202310176b"
   },
   "evaluator": {
     "path": "benchmark/eth3d/multi-view-evaluation",
     "sha": "c703dfba4ce3fd91ed740d55bc9b24be8030c4e0"
   },
-  "generated_at": "2026-11-21T17:10:35.942456+00:00",
+  "generated_at": "2026-11-30T19:06:08.720004+00:00",
   "methods": [
     {
       "converter": {
@@ -188,20 +188,6 @@
       "fork_sha": "b5e2d55814ac288870a408a6d05c0424d1903c0f",
       "name": "production-apd-mvs",
       "path": "benchmark/methods/production-apd-mvs",
-      "provenance": "own",
-      "status": "active"
-    },
-    {
-      "converter": {
-        "borrowed_from": "ACMM",
-        "kind": "borrowed",
-        "path": "benchmark/methods/ACMM/colmap2mvsnet_acm.py",
-        "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
-      },
-      "dirty": false,
-      "fork_sha": "27021473c69f8ff36186b6f126d4704ec95656d1",
-      "name": "quorum-mvs",
-      "path": "benchmark/methods/quorum-mvs",
       "provenance": "own",
       "status": "active"
     }

@@ -3,8 +3,9 @@
 This is the benchmarking harness of the MSc thesis *High-Performance
 Patch-Match Multi-View Stereo: Separating Algorithmic Cost from
 Implementation Overhead* (Eötvös Loránd University, Faculty of Informatics,
-2026). It builds ten published PatchMatch multi-view stereo implementations
-and the author's own method in one Docker image and runs them on ETH3D under controlled
+and Aalto University, School of Electrical Engineering, 2026). It builds ten
+published PatchMatch multi-view stereo implementations and the author's own
+method in one Docker image and runs them on ETH3D under controlled
 conditions. For each run it records the runtime per phase, the GPU memory
 and the reconstruction quality, together with every deviation from the
 upstream code.

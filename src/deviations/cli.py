@@ -4,8 +4,8 @@
     deviations list   [--manifest PATH]
     deviations render [--manifest PATH] [--methods-dir DIR] [--thesis-dir DIR]
 
-`render` writes the generated artefacts -- `benchmark/methods/DEVIATIONS.md`,
-`benchmark/methods/deviations.json`, and in `thesis/generated/` the tables
+`render` writes the generated artefacts -- `methods/DEVIATIONS.md`,
+`methods/deviations.json`, and in `thesis/generated/` the tables
 `deviations` and `methods-provenance`, each as `.tex` and, for Typst, as
 `.typ` plus `.table.json` -- from the manifest and the forks'
 `upstream-base..HEAD` logs. They are never hand-edited; re-run `render` instead.
@@ -23,7 +23,7 @@ def add_manifest_argument(parser):
     parser.add_argument(
         "--manifest",
         default=str(mf.default_manifest_path()),
-        help="path to methods.yaml (default: benchmark/methods/methods.yaml)",
+        help="path to methods.yaml (default: methods/methods.yaml)",
     )
 
 

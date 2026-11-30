@@ -60,7 +60,7 @@ def test_a_borrowed_converter_binds_the_lenders_file(borrowing_manifest):
 def test_the_manifest_hashes_the_build_inputs(document):
     for key in ("dockerfile", "pyproject", "uv_lock"):
         assert len(document[key]["sha256"]) == 64
-    assert document["dockerfile"]["path"] == "benchmark/Dockerfile"
+    assert document["dockerfile"]["path"] == "Dockerfile"
     # The shared converter was removed with `norm10` (2026-10-18).
     assert "shared_converter" not in document
     assert len(document["evaluator"]["sha"]) == 40

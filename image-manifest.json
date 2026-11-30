@@ -1,167 +1,167 @@
 {
   "dockerfile": {
-    "path": "benchmark/Dockerfile",
-    "sha256": "c9773b82e222f4a31ddb40f906b4bde01bf7b6a3c92c00c068a0ba202310176b"
+    "path": "Dockerfile",
+    "sha256": "5c1fdda803b4d2f85db935ca5f2b6e24cea2e8349892ac5ede5f55f3724d3027"
   },
   "evaluator": {
-    "path": "benchmark/eth3d/multi-view-evaluation",
+    "path": "eth3d/multi-view-evaluation",
     "sha": "c703dfba4ce3fd91ed740d55bc9b24be8030c4e0"
   },
-  "generated_at": "2026-11-30T19:06:08.720004+00:00",
+  "generated_at": "2026-11-30T19:07:22.128956+00:00",
   "methods": [
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/ACMH/colmap2mvsnet_acm.py",
+        "path": "methods/ACMH/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "048d479cb2a778caac2adfdb4acf260c9279af74",
       "name": "ACMH",
-      "path": "benchmark/methods/ACMH",
+      "path": "methods/ACMH",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/ACMM/colmap2mvsnet_acm.py",
+        "path": "methods/ACMM/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "8ec132477725181bed29273f053f3b66aa8b20a9",
       "name": "ACMM",
-      "path": "benchmark/methods/ACMM",
+      "path": "methods/ACMM",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/ACMMP/colmap2mvsnet_acm.py",
+        "path": "methods/ACMMP/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "aa6e3cf0f440eed1b881de8917d80784d0a12c8b",
       "name": "ACMMP",
-      "path": "benchmark/methods/ACMMP",
+      "path": "methods/ACMMP",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/ACMP/colmap2mvsnet_acm.py",
+        "path": "methods/ACMP/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "0837cc664ad749bd47a7414007411d22cc7715ba",
       "name": "ACMP",
-      "path": "benchmark/methods/ACMP",
+      "path": "methods/ACMP",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/APD-MVS/colmap2mvsnet.py",
+        "path": "methods/APD-MVS/colmap2mvsnet.py",
         "sha256": "cf7afa6a26de4bf828b49d7725a3182747299e449fb1426a584e1071feba3e80"
       },
       "dirty": false,
       "fork_sha": "b105b0b202d81ea2f50f9033196c6ddc93ff8982",
       "name": "APD-MVS",
-      "path": "benchmark/methods/APD-MVS",
+      "path": "methods/APD-MVS",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/APDe-MVS/tools/colmap2mvsnet.py",
+        "path": "methods/APDe-MVS/tools/colmap2mvsnet.py",
         "sha256": "c31376e6f1ec80b0c1d0e38a41482a7a320c14a5b3b8ab9b811a7d6f3335f2a3"
       },
       "dirty": false,
       "fork_sha": "c6b3472490b0335dae6fe09d1d10093cd81044b0",
       "name": "APDe-MVS",
-      "path": "benchmark/methods/APDe-MVS",
+      "path": "methods/APDe-MVS",
       "provenance": "published-reference",
       "status": "pending"
     },
     {
       "converter": {
         "kind": "initializer_source",
-        "path": "benchmark/methods/cuda-multi-view-stereo/samples/app_initialize_ETH3D.cpp",
+        "path": "methods/cuda-multi-view-stereo/samples/app_initialize_ETH3D.cpp",
         "sha256": "ada96ff4d1444d348af6ad2100a92293cfb804778e269b3c889cc3f9cc828c21"
       },
       "dirty": false,
       "fork_sha": "cff89eb6c74cf37f05d5ea6aade55cc68e590007",
       "name": "CUMVS",
-      "path": "benchmark/methods/cuda-multi-view-stereo",
+      "path": "methods/cuda-multi-view-stereo",
       "provenance": "third-party-optimization",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/DPE-MVS/DPE-MVS/colmap2mvsnet.py",
+        "path": "methods/DPE-MVS/DPE-MVS/colmap2mvsnet.py",
         "sha256": "cf7afa6a26de4bf828b49d7725a3182747299e449fb1426a584e1071feba3e80"
       },
       "dirty": false,
       "fork_sha": "5f5a8bacfc912acac42a62c020e3269079ea3be2",
       "name": "DPE-MVS",
-      "path": "benchmark/methods/DPE-MVS",
+      "path": "methods/DPE-MVS",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/DVP-MVS/colmap2mvsnet.py",
+        "path": "methods/DVP-MVS/colmap2mvsnet.py",
         "sha256": "c881ef6ec54353b710e6143500e01efd33469366317466e296ceb02694ff5abf"
       },
       "dirty": false,
       "fork_sha": "5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9",
       "name": "DVP-MVS",
-      "path": "benchmark/methods/DVP-MVS",
+      "path": "methods/DVP-MVS",
       "provenance": "published-reference",
       "status": "excluded"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/HPM-MVS/ACMM+NESP/windows/colmap2mvsnet_acm.py",
+        "path": "methods/HPM-MVS/ACMM+NESP/windows/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "190d36ac3a71e473d87e3113c0f063cafa6e680d",
       "name": "HPM-MVS",
-      "path": "benchmark/methods/HPM-MVS",
+      "path": "methods/HPM-MVS",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/HPM-MVS_plusplus/colmap2mvsnet_acm.py",
+        "path": "methods/HPM-MVS_plusplus/colmap2mvsnet_acm.py",
         "sha256": "59d61b83ceeb3cf6e28987325c8458451ecaf685869e4fed7a31ac88ce80c93b"
       },
       "dirty": false,
       "fork_sha": "3097e82dc8cf846327ac2de3a3d4ced933a003f0",
       "name": "HPM-MVS_plusplus",
-      "path": "benchmark/methods/HPM-MVS_plusplus",
+      "path": "methods/HPM-MVS_plusplus",
       "provenance": "published-reference",
       "status": "active"
     },
     {
       "converter": {
         "kind": "converter",
-        "path": "benchmark/methods/MP-MVS/colmap2mvsnet_acm.py",
+        "path": "methods/MP-MVS/colmap2mvsnet_acm.py",
         "sha256": "fbb8f8081be605c4f0c1628645ccd50db8691de5f1d7128ee1f3cea7e986d059"
       },
       "dirty": false,
       "fork_sha": "0f792f27241498cb5d5fdaa3055f8c9bdc4301e8",
       "name": "MP-MVS",
-      "path": "benchmark/methods/MP-MVS",
+      "path": "methods/MP-MVS",
       "provenance": "published-reference",
       "status": "active"
     },
@@ -174,31 +174,31 @@
       "dirty": false,
       "fork_sha": "1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3",
       "name": "TSAR-MVS",
-      "path": "benchmark/methods/TSAR-MVS",
+      "path": "methods/TSAR-MVS",
       "provenance": "published-reference",
       "status": "excluded"
     },
     {
       "converter": {
         "kind": "initializer_source",
-        "path": "benchmark/methods/production-apd-mvs/samples/app_initialize_ETH3D.cpp",
+        "path": "methods/cumvs-apd/samples/app_initialize_ETH3D.cpp",
         "sha256": "bfe8d58fb5a180e8f2658205485a82d4460f9701f824dbf25ee8b4fd0546947f"
       },
       "dirty": false,
       "fork_sha": "b5e2d55814ac288870a408a6d05c0424d1903c0f",
       "name": "production-apd-mvs",
-      "path": "benchmark/methods/production-apd-mvs",
+      "path": "methods/cumvs-apd",
       "provenance": "own",
       "status": "active"
     }
   ],
   "pyproject": {
-    "path": "benchmark/pyproject.toml",
+    "path": "pyproject.toml",
     "sha256": "11814213942f26385b88db57cbaa32f1719ac130a6b218a1539e7590d4d6ff92"
   },
   "schema_version": 1,
   "uv_lock": {
-    "path": "benchmark/uv.lock",
+    "path": "uv.lock",
     "sha256": "8bbae3a374b8902f91f0876b3fd44c3e3a0ebb255b69c74be29a0477526e537b"
   }
 }

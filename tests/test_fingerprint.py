@@ -149,7 +149,7 @@ def test_check_gpu_state_passes_when_every_precondition_holds(monkeypatch):
 
 def test_submodule_shas_is_a_list_of_records(monkeypatch, tmp_path):
     outputs = {
-        "config": "submodule.a.path benchmark/methods/ACMH\nsubmodule.b.path resources/papers\n",
+        "config": "submodule.a.path methods/ACMH\nsubmodule.b.path resources/papers\n",
     }
 
     def fake_run(argv, timeout=60):
@@ -162,7 +162,7 @@ def test_submodule_shas_is_a_list_of_records(monkeypatch, tmp_path):
     monkeypatch.setattr(fp, "_run", fake_run)
     shas = fp.submodule_shas(tmp_path)
     assert shas == [
-        {"path": "benchmark/methods/ACMH", "sha": "abc123"},
+        {"path": "methods/ACMH", "sha": "abc123"},
         {"path": "resources/papers", "sha": None},
     ]
 

@@ -35,7 +35,7 @@ The figures exist as pgfplots only; they have no Typst counterpart yet.
 touching the manuscript tree.
 
 The package has no console-script entry in `pyproject.toml` on purpose:
-`benchmark/pyproject.toml` and `benchmark/uv.lock` are hashed into the Docker
+`pyproject.toml` and `uv.lock` are hashed into the Docker
 image's build manifest and `bench run` refuses to start a campaign whose
 working tree differs from the image it is running, so registering the script
 would halt the fleet until the image was rebuilt. `src/` is on `sys.path`
@@ -55,11 +55,11 @@ from . import figures as fg
 from . import load as ld
 from . import tables as tb
 
-THESIS_GENERATED = "thesis/generated"
+THESIS_GENERATED = "thesis/generated (in the thesis monorepo) or generated"
 
 
 def default_out_dir(manifest_path):
-    return mf.repo_root(Path(manifest_path).parent) / THESIS_GENERATED
+    return mf.generated_dir(mf.repo_root(Path(manifest_path).parent))
 
 
 def render_campaign(campaign, out_dir, with_figures=True, command=tb.COMMAND):
@@ -193,7 +193,7 @@ def main(argv=None):
     parser.add_argument(
         "--manifest",
         default=str(mf.default_manifest_path()),
-        help="path to methods.yaml (default: benchmark/methods/methods.yaml)",
+        help="path to methods.yaml (default: methods/methods.yaml)",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

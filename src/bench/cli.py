@@ -2,7 +2,7 @@
 
     bench plan   <spec.yaml> [--pilot DIR|FILE]
     bench run    <spec.yaml> [--only KEY] [--dry-run] [--rerun]
-    bench image-manifest [--out benchmark/image-manifest.json]
+    bench image-manifest [--out image-manifest.json]
     bench fingerprint [--image TAG]
     bench status <campaign_dir> [--spec spec.yaml]
     bench query  <campaign_dir> [--sql SQL | --report NAME]
@@ -38,7 +38,7 @@ def _add_manifest(parser):
     parser.add_argument(
         "--manifest",
         default=str(mf.default_manifest_path()),
-        help="path to methods.yaml (default: benchmark/methods/methods.yaml)",
+        help="path to methods.yaml (default: methods/methods.yaml)",
     )
 
 
@@ -698,7 +698,7 @@ def main(argv=None):
         "image-manifest", help="write the build manifest `docker build` must copy in"
     )
     image_manifest.add_argument(
-        "--out", help="output path (default: benchmark/image-manifest.json)"
+        "--out", help="output path (default: image-manifest.json)"
     )
     _add_manifest(image_manifest)
     image_manifest.set_defaults(func=cmd_image_manifest)

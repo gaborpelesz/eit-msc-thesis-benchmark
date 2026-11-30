@@ -1,7 +1,7 @@
 # The batch image: the ten campaign forks, the shared converter and the ETH3D
 # evaluator, built for one CUDA architecture.
 #
-# `uv run bench image-manifest` MUST be run in benchmark/ before `docker build`.
+# `uv run bench image-manifest` MUST be run in the repository root before `docker build`.
 # It writes image-manifest.json (fork SHAs, converter hashes, this file's hash)
 # from the working tree; the build copies it to /sota/image-manifest.json and
 # `bench run` refuses to start when the image's copy differs from a freshly
@@ -275,8 +275,8 @@ RUN cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
 # (and moving its gitlink later) rebuilds no earlier layer: every fork and the
 # evaluator stay cache hits. The source is the checked-out submodule, so
 # `bench image-manifest` records its HEAD and dirty state from the same tree.
-COPY methods/production-apd-mvs/ /sota/production-apd-mvs/
-RUN cd /sota/production-apd-mvs \
+COPY methods/cumvs-apd/ /sota/cumvs-apd/
+RUN cd /sota/cumvs-apd \
     && cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_C_COMPILER=clang-18 \
       -DCMAKE_CXX_COMPILER=clang++-18 \

@@ -27,10 +27,10 @@ from deviations import manifest as mf
 
 SCHEMA_VERSION = 1
 
-DOCKERFILE = "benchmark/Dockerfile"
-PYPROJECT = "benchmark/pyproject.toml"
-UV_LOCK = "benchmark/uv.lock"
-EVALUATOR_SUBMODULE = "benchmark/eth3d/multi-view-evaluation"
+DOCKERFILE = "Dockerfile"
+PYPROJECT = "pyproject.toml"
+UV_LOCK = "uv.lock"
+EVALUATOR_SUBMODULE = "eth3d/multi-view-evaluation"
 
 DEFAULT_MANIFEST_NAME = "image-manifest.json"
 CONTAINER_PATH = "/sota/image-manifest.json"

@@ -1,4 +1,4 @@
-# benchmark/methods/methods.yaml
+# methods/methods.yaml
 #
 # SOURCE OF TRUTH for the benchmarking harness and for the deviation policy
 # (`CLAUDE.md` § "Deviation policy", § "Source of truth"). Every fact the
@@ -11,8 +11,8 @@
 # forks' `git log upstream-base..HEAD`, by `uv run deviations render`, and MUST
 # NEVER BE HAND-EDITED:
 #
-#   benchmark/methods/DEVIATIONS.md         per-method commit and harness tables
-#   benchmark/methods/deviations.json       machine-readable; the same document
+#   methods/DEVIATIONS.md         per-method commit and harness tables
+#   methods/deviations.json       machine-readable; the same document
 #                                           the harness embeds in every run
 #                                           record and writes to each campaign
 #                                           directory, except that the
@@ -193,7 +193,7 @@ global_deviations:
       binaries.
     affects: timing,memory,quality
     reversible: no
-    evidence: benchmark/Dockerfile
+    evidence: Dockerfile
 
   - class: build
     status: active
@@ -275,7 +275,7 @@ global_deviations:
       swap needs rescoring, but a campaign must not mix evaluator builds.
     affects: timing
     reversible: no
-    evidence: benchmark/Dockerfile; benchmark/eth3d/perf-harness/README.md; F-073 verify block
+    evidence: Dockerfile; eth3d/perf-harness/README.md; F-073 verify block
 
   - class: normalization
     status: active
@@ -339,7 +339,7 @@ global_deviations:
       `dslr_images_undistorted/` prefix, so `images/<name>` resolves for both.
     affects: none
     reversible: no
-    evidence: benchmark/src/bench/runner.py scene_mounts
+    evidence: src/bench/runner.py scene_mounts
 
 
 # --------------------------------------------------------------------------
@@ -349,7 +349,7 @@ global_deviations:
 methods:
 
   - name: ACMH
-    path: benchmark/methods/ACMH
+    path: methods/ACMH
     upstream: https://github.com/GhiXu/ACMH
     upstream_default_branch: main
     upstream_base: 7db8c1b21af1dc5990fda066723e87c7e9e59a55
@@ -388,7 +388,7 @@ methods:
         affects: none
 
   - name: ACMM
-    path: benchmark/methods/ACMM
+    path: methods/ACMM
     upstream: https://github.com/GhiXu/ACMM
     upstream_default_branch: master
     upstream_base: e7f34fa56931e026078e4f11bdf53f54dddc9ccc
@@ -423,7 +423,7 @@ methods:
         affects: none
 
   - name: ACMP
-    path: benchmark/methods/ACMP
+    path: methods/ACMP
     upstream: https://github.com/GhiXu/ACMP
     upstream_default_branch: master
     upstream_base: 574c8e078b6f7bd93237bd180d46f5adf1169a19
@@ -462,7 +462,7 @@ methods:
         affects: timing,io
 
   - name: ACMMP
-    path: benchmark/methods/ACMMP
+    path: methods/ACMMP
     upstream: https://github.com/GhiXu/ACMMP
     upstream_default_branch: main
     upstream_base: 5b4c5fede90c301d37853d3ea8943fd9e93dcce8
@@ -507,7 +507,7 @@ methods:
         affects: timing,io
 
   - name: APD-MVS
-    path: benchmark/methods/APD-MVS
+    path: methods/APD-MVS
     upstream: https://github.com/whoiszzj/APD-MVS
     upstream_default_branch: master
     upstream_base: 95be7c9bd267969cf11f906367ab56d1f5f85a59
@@ -568,7 +568,7 @@ methods:
         affects: timing,io
 
   - name: APDe-MVS
-    path: benchmark/methods/APDe-MVS
+    path: methods/APDe-MVS
     upstream: https://github.com/whoiszzj/APDe-MVS
     upstream_default_branch: master
     upstream_base: 7c7ce3dda39cf11dbcca11546dabeb95e387c815
@@ -799,7 +799,7 @@ methods:
     harness_deviations: []
 
   - name: HPM-MVS
-    path: benchmark/methods/HPM-MVS
+    path: methods/HPM-MVS
     upstream: https://github.com/CLinvx/HPM-MVS
     upstream_default_branch: main
     upstream_base: a4f951e657c6ba6ded8fdb17bdcd064f6e5fc5cf
@@ -849,7 +849,7 @@ methods:
         affects: timing,io
 
   - name: HPM-MVS_plusplus
-    path: benchmark/methods/HPM-MVS_plusplus
+    path: methods/HPM-MVS_plusplus
     upstream: https://github.com/CLinvx/HPM-MVS_plusplus
     upstream_default_branch: main
     upstream_base: 946bebdba367c567a4b64220d4d7e8622cdc3a05
@@ -910,7 +910,7 @@ methods:
         affects: timing,io
 
   - name: MP-MVS
-    path: benchmark/methods/MP-MVS
+    path: methods/MP-MVS
     upstream: https://github.com/RongxuanTan/MP-MVS
     upstream_default_branch: main
     upstream_base: 17e3c05e9706ce9735e466756492f9967238afff
@@ -997,7 +997,7 @@ methods:
         affects: timing,io
 
   - name: DPE-MVS
-    path: benchmark/methods/DPE-MVS
+    path: methods/DPE-MVS
     upstream: https://github.com/M3phist0/DPE-MVS
     upstream_default_branch: main
     upstream_base: e1ff7e3db12d83b2b8685beef1055b6de5801505
@@ -1065,7 +1065,7 @@ methods:
         affects: timing,io
 
   - name: TSAR-MVS
-    path: benchmark/methods/TSAR-MVS
+    path: methods/TSAR-MVS
     upstream: https://github.com/ZhenlongYuan/TSAR-MVS
     upstream_default_branch: main
     upstream_base: 1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3
@@ -1224,7 +1224,7 @@ methods:
     harness_deviations: []
 
   - name: DVP-MVS
-    path: benchmark/methods/DVP-MVS
+    path: methods/DVP-MVS
     upstream: https://github.com/ZhenlongYuan/DVP-MVS
     upstream_default_branch: main
     upstream_base: 5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9
@@ -1275,7 +1275,7 @@ methods:
     harness_deviations: []
 
   - name: CUMVS
-    path: benchmark/methods/cuda-multi-view-stereo
+    path: methods/cuda-multi-view-stereo
     upstream: https://github.com/fixstars/cuda-multi-view-stereo
     upstream_default_branch: main
     upstream_base: 2efda9410ced0806b8f0ee3735cd5f14a6d4c99f
@@ -1374,7 +1374,7 @@ methods:
         affects: timing
 
   - name: production-apd-mvs
-    path: benchmark/methods/production-apd-mvs
+    path: methods/cumvs-apd
     # Not a fork in the sense `deviations verify` gives the word: its
     # repository starts from CUMVS's (tag `cumvs-base` = cff89eb, the same SHA
     # as this harness's CUMVS fork) and takes in APD-MVS's algorithm, but the
@@ -1456,7 +1456,7 @@ methods:
         allocation prints "CUDA error: out of memory
         (cudaErrorMemoryAllocation)" with the failed call and the free device
         memory and exits with EXIT_FAILURE, which the runner classifies as
-        `oom_gpu` (benchmark/src/bench/runner.py:52-58 and 452-454). A failed
+        `oom_gpu` (src/bench/runner.py:52-58 and 452-454). A failed
         page-locked host allocation (cudaHostAlloc) prints "cannot allocate
         memory" but also names cudaErrorMemoryAllocation, so it is classified
         `oom_gpu` as well. Frees are not checked. Before this (1ecaf34) a

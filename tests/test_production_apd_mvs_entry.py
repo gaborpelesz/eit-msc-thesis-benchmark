@@ -61,9 +61,9 @@ def test_it_prepares_with_its_own_initializer(write_spec, spec_dict, manifest):
     spec = sp.load(write_spec(spec_dict), manifest)
     run = sp.expand(spec)[0]
     argv = rn.preprocess_argv(spec, _entry(manifest), run)
-    assert argv[0] == f"/sota/{NAME}/build/samples/app_initialize_ETH3D"
+    assert argv[0] == "/sota/cumvs-apd/build/samples/app_initialize_ETH3D"
     assert imf.initializer_source(_entry(manifest)) == (
-        f"benchmark/methods/{NAME}/samples/app_initialize_ETH3D.cpp"
+        "methods/cumvs-apd/samples/app_initialize_ETH3D.cpp"
     )
 
 

@@ -3,8 +3,8 @@
 They are emitted as LaTeX rather than as rendered images on purpose: a `.tex`
 figure is a text file whose every coordinate is greppable back to the store,
 it is diffable in review, and it needs no plotting library in the harness
-environment. That last point is not a preference here -- `benchmark/uv.lock`
-and `benchmark/pyproject.toml` are hashed into the Docker image's build
+environment. That last point is not a preference here -- `uv.lock`
+and `pyproject.toml` are hashed into the Docker image's build
 manifest, and `bench run` refuses to start a campaign whose working tree
 differs from the image, so adding a plotting dependency would stop the fleet
 until the image was rebuilt.

@@ -7,7 +7,7 @@
       "affects": "timing,memory,quality",
       "class": "build",
       "description": "Docker toolchain. Base image nvidia/cuda:12.8.1-devel-ubuntu24.04; host and CUDA-host compiler clang-18 (never the distribution gcc); nvcc from /usr/local/cuda-12.8; CMAKE_BUILD_TYPE=Release for every method; Ninja generator. Eigen pinned to 3.4.0. OpenCV pinned to 4.12.0 with opencv_contrib, built static with BUILD_LIST=core,imgcodecs,imgproc,calib3d,cudev,highgui,viz, WITH_CUDA=ON, WITH_VTK=ON. PCL comes from Ubuntu's libpcl-dev and is linked by HPM-MVS only. None of the thirteen methods was released against this toolchain, so no measurement here is a measurement of the authors' binaries.",
-      "evidence": "benchmark/Dockerfile",
+      "evidence": "Dockerfile",
       "reversible": false,
       "status": "active"
     },
@@ -31,7 +31,7 @@
       "affects": "timing",
       "class": "build",
       "description": "ETH3D evaluator. Scoring runs against the gaborpelesz fork of ETH3D/multi-view-evaluation rather than upstream, built CMAKE_BUILD_TYPE=Release with MVE_PCL_IO_FALLBACK=ON, MVE_LTO=OFF and the fork's MVE_NATIVE_ARCH default (ON). ThinLTO is off because the image carries no llvm-ar/llvm-ranlib, so CMake's IPO probe fails and skips it silently; the flag is set explicitly so the build stops requesting an optimisation it does not receive. Every number below was measured on a non-LTO binary. The fork changes only how fast the scoring runs: it adds a lean PLY reader in place of PCL's general one, parallelises the grid build, and raises -O2 to -O3 with ThinLTO, and its own gate hashes the twelve per-point classification clouds as well as the four printed result lines. Independently re-verified here on six real campaign clouds (6.1M to 40.2M points, APD-MVS / ACMMP / MP-MVS and a since-removed private method) at the campaign's own tolerances: max absolute difference 0.000e+00 over all 90 cells, 398.4 s to 51.0 s end to end; and inside the campaign image on delivery_area at 43.7M points, 129.05 s to 14.75 s with every printed digit unchanged. The quality of a measurement is therefore unaffected and only the cost of taking it moves. That six-cloud check omitted CUMVS, which is the one method of the fourteen writing ASCII PLY (F-074) and so the one the lean reader declines; MVE_PCL_IO_FALLBACK was OFF, and its four outdoor-four-scene runs consequently failed to score. From c703dfb the option is ON: fast_ply is still tried first and still serves the nine binary-writing methods, and PCL's general reader is reached only for what it declines. Two gates were run on this host and image before the switch was accepted -- the ON build reproduces all fifteen printed cells of the upstream evaluator's stored CUMVS delivery_area scores (f1@2cm 0.859716), and matches the OFF build cell for cell on a binary cloud. The first of those is also the MVE_NATIVE_ARCH re-gate that the fork's CMakeLists asks for on any host whose baseline ISA lacks FMA, which had not been done on x86-64 until now. MVE_NATIVE_ARCH=ON means the built layer is valid only on the ISA it was compiled on -- the fork's CMakeLists documents that this program is not invariant to FMA contraction -- which the campaign's hardware-fingerprint binding already enforces. No campaign predating the swap needs rescoring, but a campaign must not mix evaluator builds.",
-      "evidence": "benchmark/Dockerfile; benchmark/eth3d/perf-harness/README.md; F-073 verify block",
+      "evidence": "Dockerfile; eth3d/perf-harness/README.md; F-073 verify block",
       "reversible": false,
       "status": "active"
     },
@@ -55,7 +55,7 @@
       "affects": "none",
       "class": "interface",
       "description": "Dataset presentation. The harness binds an ETH3D scene into the container as three read-only mounts: `images/`, `dslr_calibration_undistorted/`, and the same calibration directory a second time as `sparse/`. The ACM-lineage converters (ACMH, ACMM, ACMP, ACMMP, HPM-MVS, HPM-MVS++, MP-MVS) read `<dense_folder>/sparse` as a COLMAP dense workspace would have it; APD-MVS, DPE-MVS and CUMVS read `dslr_calibration_undistorted` directly. Both see identical bytes; no fork's converter is edited and nothing is copied or rewritten. Image paths in images.txt carry the `dslr_images_undistorted/` prefix, so `images/<name>` resolves for both.",
-      "evidence": "benchmark/src/bench/runner.py scene_mounts",
+      "evidence": "src/bench/runner.py scene_mounts",
       "reversible": false,
       "status": "active"
     }
@@ -147,7 +147,7 @@
         }
       ],
       "name": "ACMH",
-      "path": "benchmark/methods/ACMH",
+      "path": "methods/ACMH",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/GhiXu/ACMH",
@@ -229,7 +229,7 @@
         }
       ],
       "name": "ACMM",
-      "path": "benchmark/methods/ACMM",
+      "path": "methods/ACMM",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/GhiXu/ACMM",
@@ -320,7 +320,7 @@
         }
       ],
       "name": "ACMP",
-      "path": "benchmark/methods/ACMP",
+      "path": "methods/ACMP",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/GhiXu/ACMP",
@@ -420,7 +420,7 @@
         }
       ],
       "name": "ACMMP",
-      "path": "benchmark/methods/ACMMP",
+      "path": "methods/ACMMP",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/GhiXu/ACMMP",
@@ -556,7 +556,7 @@
         }
       ],
       "name": "APD-MVS",
-      "path": "benchmark/methods/APD-MVS",
+      "path": "methods/APD-MVS",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/whoiszzj/APD-MVS",
@@ -604,7 +604,7 @@
       "fork_sha": "c6b3472490b0335dae6fe09d1d10093cd81044b0",
       "harness_deviations": [],
       "name": "APDe-MVS",
-      "path": "benchmark/methods/APDe-MVS",
+      "path": "methods/APDe-MVS",
       "provenance": "published-reference",
       "status": "pending",
       "upstream": "https://github.com/whoiszzj/APDe-MVS",
@@ -740,7 +740,7 @@
         }
       ],
       "name": "HPM-MVS",
-      "path": "benchmark/methods/HPM-MVS",
+      "path": "methods/HPM-MVS",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/CLinvx/HPM-MVS",
@@ -894,7 +894,7 @@
         }
       ],
       "name": "HPM-MVS_plusplus",
-      "path": "benchmark/methods/HPM-MVS_plusplus",
+      "path": "methods/HPM-MVS_plusplus",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/CLinvx/HPM-MVS_plusplus",
@@ -1063,7 +1063,7 @@
         }
       ],
       "name": "MP-MVS",
-      "path": "benchmark/methods/MP-MVS",
+      "path": "methods/MP-MVS",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/RongxuanTan/MP-MVS",
@@ -1172,7 +1172,7 @@
         }
       ],
       "name": "DPE-MVS",
-      "path": "benchmark/methods/DPE-MVS",
+      "path": "methods/DPE-MVS",
       "provenance": "published-reference",
       "status": "active",
       "upstream": "https://github.com/M3phist0/DPE-MVS",
@@ -1183,7 +1183,7 @@
       "fork_sha": "1e0a6d611b3b4a7099dc2aab1f570f458d7a3db3",
       "harness_deviations": [],
       "name": "TSAR-MVS",
-      "path": "benchmark/methods/TSAR-MVS",
+      "path": "methods/TSAR-MVS",
       "provenance": "published-reference",
       "status": "excluded",
       "upstream": "https://github.com/ZhenlongYuan/TSAR-MVS",
@@ -1194,7 +1194,7 @@
       "fork_sha": "5b2b31c02941cfa28808b4e37f06a87e8dc0f2d9",
       "harness_deviations": [],
       "name": "DVP-MVS",
-      "path": "benchmark/methods/DVP-MVS",
+      "path": "methods/DVP-MVS",
       "provenance": "published-reference",
       "status": "excluded",
       "upstream": "https://github.com/ZhenlongYuan/DVP-MVS",
@@ -1252,7 +1252,7 @@
         }
       ],
       "name": "CUMVS",
-      "path": "benchmark/methods/cuda-multi-view-stereo",
+      "path": "methods/cuda-multi-view-stereo",
       "provenance": "third-party-optimization",
       "status": "active",
       "upstream": "https://github.com/fixstars/cuda-multi-view-stereo",
@@ -1282,7 +1282,7 @@
         }
       ],
       "name": "production-apd-mvs",
-      "path": "benchmark/methods/production-apd-mvs",
+      "path": "methods/cumvs-apd",
       "provenance": "own",
       "status": "active",
       "upstream": null,

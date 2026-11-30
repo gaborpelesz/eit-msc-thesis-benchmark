@@ -8,7 +8,7 @@ is shown is the verdict of the surface actually facing the camera.
 import sys
 import numpy as np
 from PIL import Image
-sys.path.insert(0, '/home/pelesz/thesis/benchmark/tools')
+sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
 from render_cloud import ply_layout, read_cam
 
 ACC = np.array([0.35, 0.78, 0.42], np.float32)     # accurate

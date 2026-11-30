@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the final campaign's one-repeat blocks in order,
 # final-author-r<FIRST> .. final-author-r<LAST> (vault
-# benchmarking/final-campaign.md, D38). Usage, from benchmark/:
+# benchmarking/final-campaign.md, D38). Usage, from the repository root:
 #
 #   tools/run_final.sh [FIRST] [LAST]        # default 1 5
 #   PREFIX=m8-author tools/run_final.sh 4 5  # the M8 blocks m8-author-r4..r5

@@ -223,7 +223,7 @@ def test_a_borrowed_converter_is_recorded_as_the_lenders_file(
     assert record["kind"] == "borrowed" and record["borrowed_from"] == "ACMM"
     assert lender["kind"] == "fork" and lender["borrowed_from"] is None
     assert record["path"] == lender["path"]
-    assert record["path"].endswith("benchmark/methods/ACMM/colmap2mvsnet_acm.py")
+    assert record["path"].endswith("methods/ACMM/colmap2mvsnet_acm.py")
     assert record["sha256"] == lender["sha256"] and len(record["sha256"]) == 64
 
 

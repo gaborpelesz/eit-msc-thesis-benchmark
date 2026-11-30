@@ -15,7 +15,7 @@ import sys, json
 import numpy as np
 from pathlib import Path
 from scipy.spatial import cKDTree
-sys.path.insert(0, '/home/pelesz/thesis/benchmark/tools')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_cloud import ply_layout, read_ascii
 from gt_depth import load_mlp, ply_vertex_layout
 

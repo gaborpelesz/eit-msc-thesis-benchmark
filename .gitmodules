@@ -1,0 +1,45 @@
+[submodule "eth3d/multi-view-evaluation"]
+	path = eth3d/multi-view-evaluation
+	url = https://github.com/gaborpelesz/multi-view-evaluation.git
+[submodule "methods/ACMH"]
+	path = methods/ACMH
+	url = https://github.com/gaborpelesz/ACMH.git
+[submodule "methods/ACMM"]
+	path = methods/ACMM
+	url = https://github.com/gaborpelesz/ACMM.git
+[submodule "methods/ACMMP"]
+	path = methods/ACMMP
+	url = https://github.com/gaborpelesz/ACMMP.git
+[submodule "methods/ACMP"]
+	path = methods/ACMP
+	url = https://github.com/gaborpelesz/ACMP.git
+[submodule "methods/APD-MVS"]
+	path = methods/APD-MVS
+	url = https://github.com/gaborpelesz/APD-MVS.git
+[submodule "methods/APDe-MVS"]
+	path = methods/APDe-MVS
+	url = https://github.com/gaborpelesz/APDe-MVS.git
+[submodule "methods/DPE-MVS"]
+	path = methods/DPE-MVS
+	url = https://github.com/gaborpelesz/DPE-MVS.git
+[submodule "methods/DVP-MVS"]
+	path = methods/DVP-MVS
+	url = https://github.com/gaborpelesz/DVP-MVS.git
+[submodule "methods/HPM-MVS"]
+	path = methods/HPM-MVS
+	url = https://github.com/gaborpelesz/HPM-MVS.git
+[submodule "methods/HPM-MVS_plusplus"]
+	path = methods/HPM-MVS_plusplus
+	url = https://github.com/gaborpelesz/HPM-MVS_plusplus.git
+[submodule "methods/MP-MVS"]
+	path = methods/MP-MVS
+	url = https://github.com/gaborpelesz/MP-MVS.git
+[submodule "methods/TSAR-MVS"]
+	path = methods/TSAR-MVS
+	url = https://github.com/gaborpelesz/TSAR-MVS.git
+[submodule "methods/cuda-multi-view-stereo"]
+	path = methods/cuda-multi-view-stereo
+	url = https://github.com/gaborpelesz/cuda-multi-view-stereo.git
+[submodule "methods/cumvs-apd"]
+	path = methods/cumvs-apd
+	url = https://github.com/gaborpelesz/cumvs-apd.git

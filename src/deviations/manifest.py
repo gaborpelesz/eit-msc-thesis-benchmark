@@ -1,4 +1,4 @@
-"""Reading and shape-checking `benchmark/methods/methods.yaml`."""
+"""Reading and shape-checking `methods/methods.yaml`."""
 
 import os
 import re
@@ -83,16 +83,31 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def default_manifest_path():
-    """The manifest sits next to the submodule directories, in the superproject."""
+    """The manifest sits next to the method submodule directories."""
     return Path(__file__).resolve().parents[2] / "methods" / "methods.yaml"
 
 
 def repo_root(start=None):
-    """Superproject working tree containing `start` (default: this file)."""
+    """Root of the harness repository containing `start` (default: this file)."""
     start = Path(start) if start else Path(__file__).resolve().parent
     return Path(
         run_git(["rev-parse", "--show-toplevel"], cwd=start, check=True).strip()
     )
+
+
+def generated_dir(root):
+    """Default directory for the generated thesis tables.
+
+    Inside the thesis monorepo this repository is the `benchmark/` submodule,
+    and the tables belong in the manuscript's `thesis/generated/`. A
+    stand-alone checkout writes them to `generated/` here instead
+    (git-ignored).
+    """
+    root = Path(root)
+    superproject = run_git(["rev-parse", "--show-superproject-working-tree"], cwd=root).strip()
+    if superproject and (Path(superproject) / "thesis").is_dir():
+        return Path(superproject) / "thesis" / "generated"
+    return root / "generated"
 
 
 def load(path):

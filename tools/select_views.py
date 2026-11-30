@@ -1,6 +1,6 @@
 """Build a `pair.txt` with either the shared converter's view selection or CUMVS's.
 
-The shared converter (`benchmark/src/eval/colmap2mvsnet_acm_perf.py`) was
+The shared converter (`src/eval/colmap2mvsnet_acm_perf.py`) was
 removed from the harness on 2026-10-18 together with `norm10`; no method is
 prepared with it any more. It is cited below at its last commit, 024a30a, and
 the `acm` mode reproduces ITS selection, which is not that of the shipped ACM

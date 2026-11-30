@@ -26,8 +26,11 @@ def test_every_manifest_status_is_in_the_vocabulary(manifest):
 
 
 def test_a_method_that_is_not_measurable_says_why(manifest):
-    unmeasurable = [e for e in manifest["methods"] if not mf.is_measurable(e)]
-    assert unmeasurable, "APDe-MVS is pending"
+    from conftest import PENDING, with_status
+
+    data = with_status(manifest, PENDING, "pending")
+    unmeasurable = [e for e in data["methods"] if not mf.is_measurable(e)]
+    assert unmeasurable
     for entry in unmeasurable:
         assert str(entry.get("reason", "")).strip(), entry["name"]
 

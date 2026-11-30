@@ -91,9 +91,9 @@ def test_status_and_query_commands(write_spec, spec_dict, manifest, capsys):
 
 
 def test_spec_error_exits_two(write_spec, spec_dict, capsys):
-    spec_dict["methods"] = ["APDe-MVS"]
+    spec_dict["methods"] = ["NOT-A-METHOD"]
     assert cli.main(["plan", str(write_spec(spec_dict))]) == 2
-    assert "status: pending" in capsys.readouterr().err
+    assert "not in methods.yaml" in capsys.readouterr().err
 
 
 def _checks(*outcomes):

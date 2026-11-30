@@ -7,7 +7,7 @@
     "path": "eth3d/multi-view-evaluation",
     "sha": "c703dfba4ce3fd91ed740d55bc9b24be8030c4e0"
   },
-  "generated_at": "2026-11-30T19:18:01.836006+00:00",
+  "generated_at": "2026-11-30T19:24:50.863484+00:00",
   "methods": [
     {
       "converter": {
@@ -73,19 +73,6 @@
       "path": "methods/APD-MVS",
       "provenance": "published-reference",
       "status": "active"
-    },
-    {
-      "converter": {
-        "kind": "converter",
-        "path": "methods/APDe-MVS/tools/colmap2mvsnet.py",
-        "sha256": "c31376e6f1ec80b0c1d0e38a41482a7a320c14a5b3b8ab9b811a7d6f3335f2a3"
-      },
-      "dirty": false,
-      "fork_sha": "c6b3472490b0335dae6fe09d1d10093cd81044b0",
-      "name": "APDe-MVS",
-      "path": "methods/APDe-MVS",
-      "provenance": "published-reference",
-      "status": "pending"
     },
     {
       "converter": {

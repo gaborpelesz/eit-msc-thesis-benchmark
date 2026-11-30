@@ -14,20 +14,19 @@ deviations that live in the harness rather than in a fork.
 
 ## Summary
 
-| method             | provenance               | status  | commits | bugfix | build | compat | instrumentation | interface | normalization |
-|--------------------|--------------------------|---------|---------|--------|-------|--------|-----------------|-----------|---------------|
-| ACMH               | published-reference      | active  | 8       |        | 3     | 2      | 2               | 1         |               |
-| ACMM               | published-reference      | active  | 7       |        | 3     | 1      | 2               | 1         |               |
-| ACMP               | published-reference      | active  | 8       |        | 3     | 1      | 2               | 1         | 1             |
-| ACMMP              | published-reference      | active  | 9       |        | 3     | 2      | 2               | 1         | 1             |
-| APD-MVS            | published-reference      | active  | 13      |        | 3     | 3      | 2               | 4         | 1             |
-| APDe-MVS           | published-reference      | pending | 4       |        | 2     | 1      |                 | 1         |               |
-| HPM-MVS            | published-reference      | active  | 13      | 2      | 4     | 4      | 1               | 1         | 1             |
-| HPM-MVS_plusplus   | published-reference      | active  | 15      | 3      | 3     | 4      | 2               | 1         | 2             |
-| MP-MVS             | published-reference      | active  | 16      | 2      | 4     | 5      | 2               | 2         | 1             |
-| DPE-MVS            | published-reference      | active  | 10      |        | 3     | 2      | 2               | 2         | 1             |
-| CUMVS              | third-party-optimization | active  | 3       |        | 1     |        | 1               | 1         |               |
-| production-apd-mvs | own                      | active  | 0       |        |       |        |                 |           |               |
+| method             | provenance               | status | commits | bugfix | build | compat | instrumentation | interface | normalization |
+|--------------------|--------------------------|--------|---------|--------|-------|--------|-----------------|-----------|---------------|
+| ACMH               | published-reference      | active | 8       |        | 3     | 2      | 2               | 1         |               |
+| ACMM               | published-reference      | active | 7       |        | 3     | 1      | 2               | 1         |               |
+| ACMP               | published-reference      | active | 8       |        | 3     | 1      | 2               | 1         | 1             |
+| ACMMP              | published-reference      | active | 9       |        | 3     | 2      | 2               | 1         | 1             |
+| APD-MVS            | published-reference      | active | 13      |        | 3     | 3      | 2               | 4         | 1             |
+| HPM-MVS            | published-reference      | active | 13      | 2      | 4     | 4      | 1               | 1         | 1             |
+| HPM-MVS_plusplus   | published-reference      | active | 15      | 3      | 3     | 4      | 2               | 1         | 2             |
+| MP-MVS             | published-reference      | active | 16      | 2      | 4     | 5      | 2               | 2         | 1             |
+| DPE-MVS            | published-reference      | active | 10      |        | 3     | 2      | 2               | 2         | 1             |
+| CUMVS              | third-party-optimization | active | 3       |        | 1     |        | 1               | 1         |               |
+| production-apd-mvs | own                      | active | 0       |        |       |        |                 |           |               |
 
 Provenance is load-bearing: `third-party-optimization` is prior art by a
 third party, not the thesis author's work.
@@ -176,24 +175,6 @@ third party, not the thesis author's work.
 | class         | affects   | reversible             | description                                                                                                                                                                  |
 |---------------|-----------|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | normalization | timing,io | flag --no-debug-output | Debug artefact output disabled by passing --no-debug-output (R-EXP-11). The fork's own default is the upstream behaviour; see global_deviations for what each method writes. |
-
-## APDe-MVS
-
-- provenance: `published-reference`
-- status: `pending`
-- path: `methods/APDe-MVS`
-- upstream: https://github.com/whoiszzj/APDe-MVS
-- upstream_base: `7c7ce3dda39cf11dbcca11546dabeb95e387c815`
-- fork HEAD: `c6b3472490b0335dae6fe09d1d10093cd81044b0`
-
-### Commits in `upstream-base..HEAD`
-
-| sha          | class     | affects               | reversible | summary                                                                         |
-|--------------|-----------|-----------------------|------------|---------------------------------------------------------------------------------|
-| c1d000a61b32 | compat    | none                  | no         | compat: raise the C++ standard from C++11 to C++17                              |
-| b187d72f46d5 | build     | timing,memory,quality | no         | build: build CUDA through the CUDA language and honour CMAKE_CUDA_ARCHITECTURES |
-| e437a4df593c | build     | none                  | no         | build: request only the OpenCV components APDe-MVS uses, and find Eigen3        |
-| c6b3472490b0 | interface | io                    | no         | interface: write the PLY colour channels in red-green-blue order                |
 
 ## HPM-MVS
 

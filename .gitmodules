@@ -16,9 +16,6 @@
 [submodule "methods/APD-MVS"]
 	path = methods/APD-MVS
 	url = https://github.com/gaborpelesz/APD-MVS.git
-[submodule "methods/APDe-MVS"]
-	path = methods/APDe-MVS
-	url = https://github.com/gaborpelesz/APDe-MVS.git
 [submodule "methods/DPE-MVS"]
 	path = methods/DPE-MVS
 	url = https://github.com/gaborpelesz/DPE-MVS.git

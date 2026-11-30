@@ -33,7 +33,6 @@ SHORT = {
     "HPM-MVS_plusplus": "HPM++",
     "MP-MVS": "MP",
     "APD-MVS": "APD",
-    "APDe-MVS": "APDe",
     "DPE-MVS": "DPE",
 }
 

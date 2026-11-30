@@ -53,21 +53,27 @@ def with_borrower(manifest):
 
 
 EXCLUDED = "excluded-method"
+PENDING = "pending-method"
 
 
-def with_excluded(manifest):
-    """A copy of the manifest plus a synthetic `status: excluded` method.
+def with_status(manifest, name, status):
+    """A copy of the manifest plus a synthetic method with `status:` set.
 
-    No checked-in method is excluded today (DVP-MVS and TSAR-MVS were, until
-    they were removed), but the status stays supported.
+    No checked-in method is `excluded` or `pending` today (APDe-MVS was
+    pending, DVP-MVS and TSAR-MVS excluded, until their removal), but both
+    statuses stay supported.
     """
     import copy
 
     data = copy.deepcopy(manifest)
     entry = copy.deepcopy(next(e for e in data["methods"] if e["name"] == "ACMH"))
-    entry.update(name=EXCLUDED, status="excluded", reason="Synthetic test entry.")
+    entry.update(name=name, status=status, reason="Synthetic test entry.")
     data["methods"].append(entry)
     return data
+
+
+def with_excluded(manifest):
+    return with_status(manifest, EXCLUDED, "excluded")
 
 
 @pytest.fixture(scope="session")
